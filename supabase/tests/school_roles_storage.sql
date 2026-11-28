@@ -5,6 +5,7 @@ do $$
 declare
   is_public boolean;
   required_policy text;
+  schedule_trigger text;
 begin
   if not exists (
     select 1 from information_schema.columns
@@ -60,6 +61,46 @@ begin
       and c.relrowsecurity is true
   ) then
     raise exception 'school_memberships_rls_must_remain_enabled';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'attendance'
+      and policyname = 'school staff insert attendance'
+      and position('classe_id' in coalesce(with_check, '')) > 0
+  ) then
+    raise exception 'attendance_insert_policy_must_enforce_same_class';
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'attendance'
+      and policyname = 'school roles read attendance'
+      and position('classe_id' in coalesce(qual, '')) > 0
+  ) then
+    raise exception 'attendance_select_policy_must_enforce_same_class';
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'teacher_activities'
+      and policyname = 'teacher activity insert scoped'
+      and position('classe_id' in coalesce(with_check, '')) > 0
+  ) then
+    raise exception 'teacher_activity_insert_policy_must_enforce_assigned_class';
+  end if;
+  select pg_get_functiondef('private.prevent_course_schedule_conflicts()'::regprocedure)
+    into schedule_trigger;
+  if position('c.school_id = new.school_id' in schedule_trigger) = 0 then
+    raise exception 'course_schedule_conflicts_must_be_scoped_to_school';
+  end if;
+  select pg_get_functiondef('private.audit_row_change()'::regprocedure)
+    into schedule_trigger;
+  if position('row_school_id' in schedule_trigger) = 0
+     or position('private.current_school_role()' in schedule_trigger) = 0 then
+    raise exception 'audit_trigger_must_preserve_school_and_school_role_context';
   end if;
 end;
 $$;
