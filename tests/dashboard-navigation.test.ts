@@ -22,6 +22,7 @@ test("les vues académiques communes restent accessibles", () => {
     "cartes",
     "gestion-eleves",
     "gestion-cours",
+    "enseignants",
     "presences",
   ];
 

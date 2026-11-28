@@ -40,6 +40,14 @@ test("rejects overlapping slots for the same room in different classes", () => {
   );
 });
 
+test("rejects overlapping slots for the same registered teacher after a name change", () => {
+  const conflict = findScheduleConflict(
+    { classe_id: "class-c", teacher_id: "teacher-id", enseignant: "Awa Diallo", salle: "C03", heure_debut: "09:15", heure_fin: "10:00" },
+    [{ id: "teacher", classe_id: "class-b", teacher_id: "teacher-id", enseignant: "Awa Camara", salle: "C02", heure_debut: "09:00", heure_fin: "10:30" }]
+  );
+  assert.equal(conflict, "Conflit enseignant avec teacher.");
+});
+
 test("allows different classes, teachers and rooms to run at the same time", () => {
   assert.equal(findScheduleConflict(candidate(), existing), null);
 });

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { REFRESH_COOKIE, requestAccessToken, requireAdmin, createServerSupabase, setSessionCookies } from "@/lib/auth";
 import { findScheduleConflict } from "@/lib/course-conflicts";
+import { applyRateLimit } from "@/lib/rate-limit";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -13,16 +14,16 @@ function minutes(time: string): number {
 
 async function findConflict(
   supabase: ReturnType<typeof createServerSupabase>,
-  course: { id?: string; classe_id: string; enseignant?: string | null; salle?: string | null; jour_semaine: number; heure_debut: string; heure_fin: string; is_demo: boolean }
+  course: { id?: string; classe_id: string; teacher_id?: string | null; enseignant?: string | null; salle?: string | null; jour_semaine: number; heure_debut: string; heure_fin: string; is_demo: boolean }
 ): Promise<string | null> {
   const { data, error } = await supabase.from("courses")
-    .select("id,classe_id,enseignant,salle,heure_debut,heure_fin")
+    .select("id,classe_id,teacher_id,enseignant,salle,heure_debut,heure_fin")
     .eq("jour_semaine", course.jour_semaine)
     .eq("is_demo", course.is_demo)
     .is("archived_at", null);
   if (error) return "vérification_conflits_indisponible";
   return findScheduleConflict(course, (data ?? []) as Array<{
-    id: string; classe_id: string; enseignant: string | null; salle: string | null;
+    id: string; classe_id: string; teacher_id: string | null; enseignant: string | null; salle: string | null;
     heure_debut: string; heure_fin: string;
   }>);
 }
@@ -49,8 +50,8 @@ export async function GET(request: NextRequest) {
   // Validation stricte du paramètre q : seules les alphanumériques et espaces
   // sont autorisés. Aucun caractère spécial (guillemets, points, virgules,
   // caractères SQL) n'est permis, ce qui empêche toute injection SQL dans
-  # la clause ilike. Les noms comportant des accents ou des hyphens peuvent
-  # être recherchés avec leur version approximative (e.g. "O'Brien" -> "Obrien").
+  // la clause ilike. Les noms comportant des accents ou des hyphens peuvent
+  // être recherchés avec leur version approximative (e.g. "O'Brien" -> "Obrien").
   if (!/^[a-zA-Z0-9\s]+$/.test(qRaw)) {
     return NextResponse.json({ error: "parametre_invalide" }, { status: 400 });
   }
@@ -58,7 +59,7 @@ export async function GET(request: NextRequest) {
 
   let query = createServerSupabase(auth.session?.access_token ?? accessToken)
     .from("courses")
-    .select("id,nom,classe_id,salle,jour_semaine,heure_debut,heure_fin,enseignant,archived_at,is_demo,classes(id,nom)", { count: "exact" })
+    .select("id,nom,classe_id,salle,jour_semaine,heure_debut,heure_fin,enseignant,teacher_id,archived_at,is_demo,classes(id,nom)", { count: "exact" })
     .order("jour_semaine").order("heure_debut")
     .range((page - 1) * perPage, page * perPage - 1);
   query = query.eq("is_demo", includeDemo);
@@ -92,12 +93,15 @@ export async function POST(request: NextRequest) {
   const heureDebut = typeof body.heure_debut === "string" ? body.heure_debut : "";
   const heureFin = typeof body.heure_fin === "string" ? body.heure_fin : "";
   const salle = body.salle === undefined || body.salle === "" ? null : typeof body.salle === "string" ? body.salle.trim() : undefined;
-  const enseignant = body.enseignant === undefined || body.enseignant === "" ? null : typeof body.enseignant === "string" ? body.enseignant.trim() : undefined;
+  const manualTeacher = body.enseignant === undefined || body.enseignant === "" ? null : typeof body.enseignant === "string" ? body.enseignant.trim() : undefined;
+  const teacherId = body.teacher_id === undefined || body.teacher_id === null || body.teacher_id === ""
+    ? null : typeof body.teacher_id === "string" && UUID.test(body.teacher_id) ? body.teacher_id : undefined;
   const isDemo = auth.user.role === "dev" && body.is_demo === true;
   if (!nom || nom.length > 120 || !UUID.test(classeId) || !Number.isInteger(day) || day < 0 || day > 6 ||
       !TIME.test(heureDebut) || !TIME.test(heureFin) || minutes(heureDebut) >= minutes(heureFin) ||
       salle === undefined || (typeof salle === "string" && salle.length > 64) ||
-      enseignant === undefined || (typeof enseignant === "string" && enseignant.length > 120)) {
+      manualTeacher === undefined || (typeof manualTeacher === "string" && manualTeacher.length > 120) ||
+      teacherId === undefined) {
     return NextResponse.json({ error: "champs_invalides" }, { status: 400 });
   }
 
@@ -106,16 +110,27 @@ export async function POST(request: NextRequest) {
     .eq("id", classeId).is("archived_at", null).maybeSingle();
   if (!classroom || Boolean(classroom.is_demo) !== isDemo) return NextResponse.json({ error: "classe_invalide" }, { status: 400 });
 
+  let enseignant = manualTeacher;
+  if (teacherId) {
+    const { data: teacher, error: teacherError } = await supabase.from("teachers")
+      .select("id,nom,prenom,is_demo,archived_at").eq("id", teacherId).maybeSingle();
+    if (teacherError) return NextResponse.json({ error: "enseignant_indisponible" }, { status: 500 });
+    if (!teacher || teacher.archived_at || Boolean(teacher.is_demo) !== isDemo) {
+      return NextResponse.json({ error: "enseignant_invalide" }, { status: 400 });
+    }
+    enseignant = [teacher.prenom, teacher.nom].filter(Boolean).join(" ");
+  }
+
   const conflict = await findConflict(supabase, {
-    classe_id: classeId, enseignant, salle, jour_semaine: day,
+    classe_id: classeId, teacher_id: teacherId, enseignant, salle, jour_semaine: day,
     heure_debut: heureDebut, heure_fin: heureFin, is_demo: isDemo,
   });
   if (conflict) return NextResponse.json({ error: conflict }, { status: 409 });
 
   const { data, error } = await supabase.from("courses").insert({
     nom, classe_id: classeId, jour_semaine: day, heure_debut: heureDebut, heure_fin: heureFin,
-    salle, enseignant, is_demo: isDemo,
-  }).select("id,nom,classe_id,salle,jour_semaine,heure_debut,heure_fin,enseignant,is_demo,archived_at").single();
+    salle, enseignant, teacher_id: teacherId, is_demo: isDemo,
+  }).select("id,nom,classe_id,salle,jour_semaine,heure_debut,heure_fin,enseignant,teacher_id,is_demo,archived_at").single();
   if (error?.code === "23P01") return NextResponse.json({ error: "conflit_horaire_concurrent" }, { status: 409 });
   if (error) return NextResponse.json({ error: "creation_impossible" }, { status: 500 });
   const response = NextResponse.json({ course: data }, { status: 201 });

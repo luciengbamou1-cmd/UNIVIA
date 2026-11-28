@@ -15,10 +15,11 @@ type Student = {
   is_demo?: boolean; photo_url?: string | null;
 };
 type Course = {
-  id: string; nom: string; classe_id: string; salle: string | null; enseignant?: string | null;
+  id: string; nom: string; classe_id: string; salle: string | null; enseignant?: string | null; teacher_id?: string | null;
   jour_semaine: number; heure_debut: string; heure_fin: string; archived_at?: string | null;
   is_demo?: boolean;
 };
+type TeacherOption = { id: string; nom: string; prenom: string | null; archived_at: string | null; is_demo: boolean };
 type AttendanceRecord = {
   id: string;
   student_id: string;
@@ -62,6 +63,9 @@ function errorLabel(value: string): string {
     compte_existant: "Un compte existe déjà pour cette adresse.",
     import_refuse: "Import annulé : corrige les lignes signalées avant de recommencer.",
     cours_introuvable: "Le cours demandé n'existe plus.",
+    enseignants_indisponibles: "La liste des enseignants est indisponible. Vérifie que la migration de gestion des enseignants est appliquée.",
+    enseignant_indisponible: "Impossible de charger cet enseignant.",
+    enseignant_invalide: "L’enseignant doit être actif et appartenir au même jeu de données que la classe.",
   };
   return labels[value] ?? value.replaceAll("_", " ");
 }
@@ -525,6 +529,7 @@ export function StudentsManager({ demoMode, classes, onChanged }: SharedProps) {
 
 export function CoursesManager({ demoMode, classes, onChanged }: SharedProps) {
   const [courses, setCourses] = useState<Course[]>([]);
+  const [teachers, setTeachers] = useState<TeacherOption[]>([]);
   const [q, setQ] = useState("");
   const [classFilter, setClassFilter] = useState("");
   const [dayFilter, setDayFilter] = useState("");
@@ -535,7 +540,20 @@ export function CoursesManager({ demoMode, classes, onChanged }: SharedProps) {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState("");
-  const [form, setForm] = useState({ nom: "", classe_id: "", enseignant: "", salle: "", jour_semaine: String(new Date().getDay()), heure_debut: "08:00", heure_fin: "09:00" });
+  const [form, setForm] = useState({ nom: "", classe_id: "", teacher_id: "", enseignant: "", salle: "", jour_semaine: String(new Date().getDay()), heure_debut: "08:00", heure_fin: "09:00" });
+
+  const loadTeachers = useCallback(async () => {
+    try {
+      const params = new URLSearchParams({ perPage: "100" });
+      if (demoMode) params.set("demo", "1");
+      const result = await responseJson<{ teachers: TeacherOption[] }>(
+        await fetch(`/api/teachers?${params}`, { credentials: "same-origin", cache: "no-store" })
+      );
+      setTeachers(result.teachers);
+    } catch (err) {
+      setError(errorLabel(err instanceof Error ? err.message : "enseignants_indisponibles"));
+    }
+  }, [demoMode]);
 
   const load = useCallback(async () => {
     setError("");
@@ -553,10 +571,12 @@ export function CoursesManager({ demoMode, classes, onChanged }: SharedProps) {
   }, [page, q, classFilter, dayFilter, archived, demoMode]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- Synchronise the view with server-owned data.
   useEffect(() => { void load(); }, [load]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- Synchronise teacher choices with server-owned data.
+  useEffect(() => { void loadTeachers(); }, [loadTeachers]);
 
   const reset = () => {
     setEditingId("");
-    setForm({ nom: "", classe_id: "", enseignant: "", salle: "", jour_semaine: String(new Date().getDay()), heure_debut: "08:00", heure_fin: "09:00" });
+    setForm({ nom: "", classe_id: "", teacher_id: "", enseignant: "", salle: "", jour_semaine: String(new Date().getDay()), heure_debut: "08:00", heure_fin: "09:00" });
   };
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -566,7 +586,7 @@ export function CoursesManager({ demoMode, classes, onChanged }: SharedProps) {
       const url = editingId ? `/api/courses/${editingId}` : "/api/courses";
       await responseJson(await fetch(url, {
         method, credentials: "same-origin", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, jour_semaine: Number(form.jour_semaine), is_demo: demoMode }),
+        body: JSON.stringify({ ...form, teacher_id: form.teacher_id || null, jour_semaine: Number(form.jour_semaine), is_demo: demoMode }),
       }));
       setNotice(editingId ? "Cours mis à jour." : "Cours créé.");
       reset(); await load(); onChanged?.();
@@ -632,9 +652,17 @@ export function CoursesManager({ demoMode, classes, onChanged }: SharedProps) {
                 {classes.filter((c) => Boolean(c.is_demo) === demoMode).map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}
               </select>
             </label>
-            <label className={styles.field}>Enseignant
-              <input className={styles.input} maxLength={120} value={form.enseignant} onChange={(e) => setForm({ ...form, enseignant: e.target.value })} />
+            <label className={styles.field}>Enseignant inscrit
+              <select className={styles.select} value={form.teacher_id} onChange={(e) => setForm({ ...form, teacher_id: e.target.value, enseignant: "" })}>
+                <option value="">Aucun lien enseignant</option>
+                {teachers.filter((teacher) => !teacher.archived_at && Boolean(teacher.is_demo) === demoMode).map((teacher) => (
+                  <option key={teacher.id} value={teacher.id}>{teacher.prenom ? `${teacher.prenom} ` : ""}{teacher.nom}</option>
+                ))}
+              </select>
             </label>
+            {!form.teacher_id && <label className={styles.field}>Nom libre (non inscrit)
+              <input className={styles.input} maxLength={120} value={form.enseignant} onChange={(e) => setForm({ ...form, enseignant: e.target.value })} />
+            </label>}
             <label className={styles.field}>Salle
               <input className={styles.input} maxLength={64} value={form.salle} onChange={(e) => setForm({ ...form, salle: e.target.value })} />
             </label>
@@ -674,7 +702,7 @@ export function CoursesManager({ demoMode, classes, onChanged }: SharedProps) {
                 <td><div className={styles.actions}>
                   <button className={styles.buttonSecondary} type="button" onClick={() => {
                     setEditingId(course.id);
-                    setForm({ nom: course.nom, classe_id: course.classe_id, enseignant: course.enseignant ?? "", salle: course.salle ?? "", jour_semaine: String(course.jour_semaine), heure_debut: course.heure_debut.slice(0, 5), heure_fin: course.heure_fin.slice(0, 5) });
+                    setForm({ nom: course.nom, classe_id: course.classe_id, teacher_id: course.teacher_id ?? "", enseignant: course.teacher_id ? "" : course.enseignant ?? "", salle: course.salle ?? "", jour_semaine: String(course.jour_semaine), heure_debut: course.heure_debut.slice(0, 5), heure_fin: course.heure_fin.slice(0, 5) });
                     window.scrollTo({ top: 0, behavior: "smooth" });
                   }}>Modifier</button>
                   <button className={styles.buttonSecondary} type="button" onClick={() => void toggleArchive(course)}>{course.archived_at ? "Réactiver" : "Archiver"}</button>

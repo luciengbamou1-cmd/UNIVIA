@@ -8,6 +8,7 @@ import { formatGnf } from "@/lib/scolarite";
 import { studentPhotoSrc } from "@/lib/student-photo-url";
 import { getDashboardFilters, isDashboardViewEnabled, isDeveloperView, type DashboardView } from "@/lib/dashboard-navigation";
 import { StudentsManager, CoursesManager, AttendanceManager, UsersManager, AuditManager, PasswordManager, DeveloperWorkspace, DemoDataManager, DeveloperSettings } from "./ManagementViews";
+import { TeachersManager } from "./TeachersManager";
 import styles from "./Dashboard.module.css";
 import Shell from "./Shell";
 
@@ -79,6 +80,7 @@ const PAGE_META: Record<Vue, { title: string; description: string }> = {
   cartes: { title: "Cartes QR", description: "Cartes d’identification à imprimer" },
   "gestion-eleves": { title: "Gestion des élèves", description: "Créer, modifier, archiver et importer les fiches" },
   "gestion-cours": { title: "Gestion des cours", description: "Gérer les cours, enseignants et horaires" },
+  enseignants: { title: "Gestion des enseignants", description: "Fiches, matières, emploi du temps, activités validées et salaires mensuels" },
   presences: { title: "Gestion des présences", description: "Enregistrer et corriger les présences" },
   developpeur: { title: "Espace développeur", description: "Outils techniques et configuration de VerifyCheck" },
   utilisateurs: { title: "Comptes utilisateurs", description: "Gérer les accès ADMIN et DEV" },
@@ -1031,6 +1033,9 @@ export default function DashboardClient() {
           )}
           {vue === "gestion-cours" && (
             <CoursesManager key={demoMode ? "demo" : "real"} demoMode={demoMode} classes={data.classes} onChanged={() => void load()} />
+          )}
+          {vue === "enseignants" && (
+            <TeachersManager key={demoMode ? "demo" : "real"} demoMode={demoMode} classes={data.classes} onChanged={() => void load()} />
           )}
           {vue === "presences" && (
             <AttendanceManager key={demoMode ? "demo" : "real"} demoMode={demoMode} classes={data.classes} onChanged={() => void load()} />
