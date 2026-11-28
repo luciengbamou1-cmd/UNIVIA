@@ -19,7 +19,7 @@ export async function PATCH(request: NextRequest, context: Context) {
   const body = payload as Record<string, unknown>;
   const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
   const { data: current, error: currentError } = await supabase.from("courses")
-    .select("id,classe_id,nom,salle,enseignant,jour_semaine,heure_debut,heure_fin,is_demo")
+    .select("id,classe_id,nom,salle,enseignant,teacher_id,jour_semaine,heure_debut,heure_fin,is_demo")
     .eq("id", id).maybeSingle();
   if (currentError || !current) return NextResponse.json({ error: "cours_introuvable" }, { status: 404 });
 
@@ -30,11 +30,15 @@ export async function PATCH(request: NextRequest, context: Context) {
   const start = body.heure_debut === undefined ? String(current.heure_debut).slice(0, 5) : typeof body.heure_debut === "string" ? body.heure_debut : "";
   const end = body.heure_fin === undefined ? String(current.heure_fin).slice(0, 5) : typeof body.heure_fin === "string" ? body.heure_fin : "";
   const salle = body.salle === undefined ? current.salle : typeof body.salle === "string" ? body.salle.trim() || null : null;
-  const enseignant = body.enseignant === undefined ? current.enseignant : typeof body.enseignant === "string" ? body.enseignant.trim() || null : null;
+  const manualTeacher = body.enseignant === undefined ? current.enseignant : typeof body.enseignant === "string" ? body.enseignant.trim() || null : null;
+  const teacherId = body.teacher_id === undefined ? current.teacher_id
+    : body.teacher_id === null || body.teacher_id === "" ? null
+      : typeof body.teacher_id === "string" && UUID.test(body.teacher_id) ? body.teacher_id : undefined;
 
   if (!nom || nom.length > 120 || !UUID.test(classeId) || !Number.isInteger(day) || day < 0 || day > 6 ||
       !TIME.test(start) || !TIME.test(end) || toMinutes(start) >= toMinutes(end) ||
-      (salle && salle.length > 64) || (enseignant && enseignant.length > 120)) {
+      (salle && salle.length > 64) || (manualTeacher && manualTeacher.length > 120) ||
+      teacherId === undefined) {
     return NextResponse.json({ error: "champs_invalides" }, { status: 400 });
   }
   if (body.archived !== undefined) {
@@ -44,15 +48,26 @@ export async function PATCH(request: NextRequest, context: Context) {
   const { data: classroom } = await supabase.from("classes").select("is_demo").eq("id", classeId).is("archived_at", null).maybeSingle();
   if (!classroom || Boolean(classroom.is_demo) !== Boolean(current.is_demo)) return NextResponse.json({ error: "classe_invalide" }, { status: 400 });
 
+  let enseignant = manualTeacher;
+  if (teacherId) {
+    const { data: teacher, error: teacherError } = await supabase.from("teachers")
+      .select("id,nom,prenom,is_demo,archived_at").eq("id", teacherId).maybeSingle();
+    if (teacherError) return NextResponse.json({ error: "enseignant_indisponible" }, { status: 500 });
+    if (!teacher || teacher.archived_at || Boolean(teacher.is_demo) !== Boolean(current.is_demo)) {
+      return NextResponse.json({ error: "enseignant_invalide" }, { status: 400 });
+    }
+    enseignant = [teacher.prenom, teacher.nom].filter(Boolean).join(" ");
+  }
+
   if (body.archived !== true) {
     const { data: conflicts, error: conflictError } = await supabase.from("courses")
-      .select("id,classe_id,enseignant,salle,heure_debut,heure_fin")
+      .select("id,classe_id,teacher_id,enseignant,salle,heure_debut,heure_fin")
       .eq("jour_semaine", day).eq("is_demo", current.is_demo).is("archived_at", null);
     if (conflictError) return NextResponse.json({ error: "verification_conflits_indisponible" }, { status: 500 });
     const conflict = findScheduleConflict({
-      id, classe_id: classeId, enseignant, salle, heure_debut: start, heure_fin: end,
+      id, classe_id: classeId, teacher_id: teacherId, enseignant, salle, heure_debut: start, heure_fin: end,
     }, (conflicts ?? []) as Array<{
-      id: string; classe_id: string; enseignant: string | null; salle: string | null;
+      id: string; classe_id: string; teacher_id: string | null; enseignant: string | null; salle: string | null;
       heure_debut: string; heure_fin: string;
     }>);
     if (conflict) return NextResponse.json({ error: conflict }, { status: 409 });
@@ -65,9 +80,10 @@ export async function PATCH(request: NextRequest, context: Context) {
   changes.heure_fin = end;
   changes.salle = salle;
   changes.enseignant = enseignant;
+  changes.teacher_id = teacherId;
   changes.updated_at = new Date().toISOString();
   const { data, error } = await supabase.from("courses").update(changes).eq("id", id)
-    .select("id,nom,classe_id,salle,jour_semaine,heure_debut,heure_fin,enseignant,archived_at,is_demo").single();
+    .select("id,nom,classe_id,salle,jour_semaine,heure_debut,heure_fin,enseignant,teacher_id,archived_at,is_demo").single();
   if (error?.code === "23P01") return NextResponse.json({ error: "conflit_horaire_concurrent" }, { status: 409 });
   if (error) return NextResponse.json({ error: "modification_impossible" }, { status: 500 });
   const response = NextResponse.json({ course: data });

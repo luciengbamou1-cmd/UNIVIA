@@ -13,7 +13,7 @@ const NAV_SECTIONS: {
   items: { id: Vue; label: string }[];
 }[] = [
   {
-    label: "Suivi",
+    label: "Suivi quotidien",
     items: [
       { id: "general", label: "Vue générale" },
       { id: "absences", label: "Absences" },
@@ -24,11 +24,17 @@ const NAV_SECTIONS: {
     ],
   },
   {
-    label: "Gestion académique",
+    label: "Vie scolaire",
     items: [
       { id: "gestion-eleves", label: "Gestion des élèves" },
       { id: "gestion-cours", label: "Gestion des cours" },
+      { id: "enseignants", label: "Enseignants et salaires" },
       { id: "presences", label: "Saisie des présences" },
+    ],
+  },
+  {
+    label: "Finances",
+    items: [
       { id: "scolarite", label: "Scolarité" },
       { id: "comptabilite", label: "Comptabilité" },
     ],
@@ -100,6 +106,12 @@ function Icon({ id }: { id: Vue }) {
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect x="3" y="4" width="18" height="17" rx="2" />
         <path d="M16 2v4M8 2v4M3 10h18M8 14h8m-8 3h5" />
+      </svg>
+    ),
+    enseignants: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="9" cy="7" r="4" />
+        <path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2m1-14h5m-2.5-2.5v5" />
       </svg>
     ),
     presences: (
@@ -174,6 +186,8 @@ export default function Shell({ vue, role, onViewChange, children }: ShellProps)
   const accountTriggerRef = useRef<HTMLButtonElement>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
   const toggleSidebar = useCallback(() => setSidebarOpen((open) => !open), []);
+  const currentView = NAV_SECTIONS.flatMap((section) => section.items)
+    .find((item) => item.id === vue)?.label ?? "Mon compte";
 
   useEffect(() => {
     if (!accountMenuOpen) return;
@@ -253,10 +267,10 @@ export default function Shell({ vue, role, onViewChange, children }: ShellProps)
         aria-label="Navigation principale"
       >
         <div className={styles.sidebarHead}>
-          <span className={styles.logoMark}>VC</span>
+          <span className={styles.logoMark} aria-hidden="true">U</span>
           <div>
-            <div className={styles.logoText}>VerifyCheck</div>
-            <div className={styles.logoSub}>Direction d’établissement</div>
+            <div className={styles.logoText}>UNIVIA</div>
+            <div className={styles.logoSub}>Gestion scolaire</div>
           </div>
         </div>
 
@@ -297,6 +311,7 @@ export default function Shell({ vue, role, onViewChange, children }: ShellProps)
               <small>Conakry, Guinée</small>
             </span>
           </div>
+          <span className={styles.version}>TABLEAU DE BORD 2.0</span>
         </div>
       </nav>
 
@@ -334,7 +349,9 @@ export default function Shell({ vue, role, onViewChange, children }: ShellProps)
             </button>
 
             <div className={styles.topbarLeft}>
-              <div className={styles.appName}>UCAO <strong>· Direction</strong></div>
+              <span className={styles.topbarBrand}>UNIVIA</span>
+              <span className={styles.topbarDivider} aria-hidden="true" />
+              <span className={styles.topbarSection}>{currentView}</span>
             </div>
 
             <div className={styles.topbarRight}>
@@ -351,6 +368,7 @@ export default function Shell({ vue, role, onViewChange, children }: ShellProps)
                 >
                   <span className={styles.avatar}>{role === "dev" ? "DV" : "AD"}</span>
                   <span className={styles.accountLabel}>{role === "dev" ? "Développeur" : "Administration"}</span>
+                  <span className={styles.roleBadge}>{role === "dev" ? "DEV" : "ADMIN"}</span>
                   <span className={styles.accountChevron} aria-hidden="true">{accountMenuOpen ? "⌃" : "⌄"}</span>
                 </button>
                 {accountMenuOpen && (

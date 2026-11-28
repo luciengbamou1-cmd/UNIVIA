@@ -7,6 +7,7 @@ export type DashboardView =
   | "cartes"
   | "gestion-eleves"
   | "gestion-cours"
+  | "enseignants"
   | "presences"
   | "developpeur"
   | "utilisateurs"

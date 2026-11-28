@@ -1,6 +1,7 @@
 export type CourseTimeSlot = {
   id?: string;
   classe_id: string;
+  teacher_id?: string | null;
   enseignant?: string | null;
   salle?: string | null;
   heure_debut: string;
@@ -48,6 +49,9 @@ export function findScheduleConflictDetail(
 
     if (candidate.classe_id === other.classe_id) {
       return { other, kind: "class", message: `Conflit de créneau avec ${other.id} (même classe).` };
+    }
+    if (candidate.teacher_id && candidate.teacher_id === other.teacher_id) {
+      return { other, kind: "teacher", message: `Conflit enseignant avec ${other.id}.` };
     }
     const teacher = normalize(candidate.enseignant);
     if (teacher && teacher === normalize(other.enseignant)) {
