@@ -86,23 +86,15 @@ Le bucket historique `students` reste public pour compatibilité des URLs de pho
 8. Migrer les anciennes photos publiques si la confidentialité est requise.
 9. Appliquer les migrations en production seulement après approbation explicite.
 
-## État de la base connectée et verrou de mise en service (28 novembre 2026)
+## Scanner PWA et client mobile multi-écoles
 
-Les PR #123, #124 et #125 ont intégré l'architecture multi-écoles dans Git. Toutefois, le projet Supabase connecté `univia` a été contrôlé en lecture seule le 28 novembre 2026 et ne contient pas encore cette fondation :
+Le scanner PWA et le client Expo possèdent désormais un chemin tenant séparé :
 
-- les tables `schools` et `school_memberships` sont absentes ;
-- les tables actuelles `students`, `classes`, `courses`, `attendance`, `fees`, `payments` et `expenses` ne comportent pas le `school_id` attendu par le modèle tenant ;
-- l'historique des migrations ne contient pas les migrations multi-écoles des PR #123 à #125 ;
-- les tables legacy `fees`, `payments` et `expenses` existent déjà, avec RLS activé et sans privilèges `anon`, mais elles étaient vides au moment du contrôle.
+- `GET /api/schools/<slug>/scan/context` : classes/cours du jour, limités à l'établissement et, pour un enseignant, à ses cours attribués.
+- `POST /api/schools/<slug>/scan` : prévisualisation QR et écriture d'une présence avec `school_id`, `updated_by` et `source='scan'`. La sélection de cours refuse les choix ambigus ; l'index unique reste l'autorité anti-doublon.
+- `GET /api/schools/<slug>/scan/dashboard` : agrégat du tableau de présence avec filtres RLS et `school_id`.
+- Les clients obtiennent l'appartenance via `/api/auth/context` et choisissent le préfixe tenant. Un compte legacy sans école continue d'utiliser les routes historiques.
+- Les clients échouent en mode fermé si le contexte d'établissement n'est pas disponible ; aucune bascule automatique vers une API non scopée n'est effectuée.
+- Le client mobile autorise les rôles DEV, ADMIN, direction, scolarité et enseignant. Le rôle comptable n'est pas un rôle de pointage.
 
-Le déploiement Production Vercel actuellement observé pointe encore vers le commit antérieur aux PR #125 et #126. La configuration Git Vercel qui désactive les déploiements automatiques est bien fusionnée dans `main`, mais aucun nouveau déploiement manuel n'a encore été lancé après cette fusion.
-
-**Conséquence :** ne pas inviter de comptes scolaires, ne pas annoncer l'isolation multi-écoles comme active et ne pas déployer le code tenant en production tant qu'une base de staging n'a pas reçu les migrations dans l'ordre et passé les tests de cloisonnement. Les migrations distantes Production nécessitent une approbation explicite du mainteneur.
-
-## Vérifications de sécurité complémentaires
-
-Le conseiller Supabase a signalé un `search_path` mutable sur les fonctions historiques `public.upsert_etudiant`, `public.upsert_cours` et `public.upsert_classe`. La migration incrémentale `20261129001000_harden_legacy_upsert_search_path.sql` a été ajoutée dans cette branche : elle conserve `SECURITY INVOKER`, fixe `search_path = ''` et qualifie explicitement les tables. Elle n'a pas été appliquée à la base connectée ; elle doit être revue puis testée en staging avant Production.
-
-La protection des mots de passe compromis dans Supabase Auth est désactivée dans la configuration observée. Aucun paramètre Auth n'a été modifié. Cette protection doit être activée dans le Dashboard Supabase (Authentication → Settings → Password security) après validation de l'impact sur les parcours de connexion et de réinitialisation.
-
-Les clients scanner PWA et mobile restent à migrer vers le contexte de tenant. Les anciennes routes `/api/students`, `/api/courses` et `/api/attendance` ne doivent pas être exposées aux nouveaux rôles scolaires comme s'il s'agissait d'API multi-écoles.
+Cette adaptation est seulement dans la branche de travail, non déployée. Elle dépend des migrations #123–#125 : le projet Supabase connecté observé le 28 novembre 2026 ne contient pas encore `schools`, `school_memberships` ou les colonnes `school_id`. Il faut appliquer et vérifier les migrations sur une base de staging avant d'activer les nouveaux comptes. Les routes legacy restent en place pour la compatibilité, mais ne doivent pas être utilisées pour de nouveaux comptes tenant.
