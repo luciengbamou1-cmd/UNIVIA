@@ -32,3 +32,30 @@ test("teacher receives only teacher workspace capabilities", () => {
   assert.equal(roleCanAccess("teacher", "academic_write"), false);
   assert.equal(roleCanAccess("teacher", "finance_read"), false);
 });
+
+test("negative tests: denied capabilities per role", () => {
+  // dev has all capabilities (no negative tests needed)
+
+  // director/admin cannot access platform
+  for (const role of ["director", "admin"] as const) {
+    assert.equal(roleCanAccess(role, "platform"), false);
+    assert.equal(roleCanAccess(role, "teacher_workspace"), false);
+  }
+
+  // accountant cannot access academic or teacher capabilities
+  assert.equal(roleCanAccess("accountant", "academic_write"), false);
+  assert.equal(roleCanAccess("accountant", "teacher_workspace"), false);
+  assert.equal(roleCanAccess("accountant", "platform"), false);
+
+  // registrar cannot access finance or teacher capabilities
+  assert.equal(roleCanAccess("registrar", "finance_read"), false);
+  assert.equal(roleCanAccess("registrar", "finance_write"), false);
+  assert.equal(roleCanAccess("registrar", "teacher_workspace"), false);
+  assert.equal(roleCanAccess("registrar", "platform"), false);
+
+  // teacher cannot access academic, finance, or platform
+  assert.equal(roleCanAccess("teacher", "academic_write"), false);
+  assert.equal(roleCanAccess("teacher", "finance_read"), false);
+  assert.equal(roleCanAccess("teacher", "finance_write"), false);
+  assert.equal(roleCanAccess("teacher", "platform"), false);
+});
