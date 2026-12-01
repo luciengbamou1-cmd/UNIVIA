@@ -67,7 +67,7 @@ Le bucket historique `students` reste public pour compatibilité des URLs de pho
 ## Limites encore ouvertes
 
 - Les anciens endpoints `/api/students`, `/api/courses`, `/api/attendance`, `/api/comptabilite` et `/api/scolarite` sont conservés pour compatibilité historique. Ne pas les utiliser depuis les nouvelles interfaces tenant : plusieurs écritures anciennes n'ajoutent pas explicitement le `school_id` et peuvent donc être refusées par RLS sur les écoles autres que l'établissement historique. Les nouvelles pages doivent utiliser exclusivement les endpoints tenant ci-dessus.
-- Les traitements scanner PWA et mobile ne sont pas encore migrés vers le contexte d'établissement. Ne pas attribuer à ces clients de nouveaux rôles scolaires avant cette migration.
+- Le mapping PWA/mobile vers les handlers scanner tenant-scoped est présent. La correction fail-closed est proposée dans PR #267 ; elle doit être fusionnée, publiée et validée. Les files offline ne sont pas encore liées au tenant/compte d'origine et restent suivies dans #216/#219.
 - La création des classes, fiches enseignants, cours et élèves est incluse. Les interfaces de modification, d'archivage et de suppression de ces ressources restent à terminer.
 - Les grilles de frais sont créables, mais la modification et la suppression d'une grille ne sont pas encore exposées par l'interface tenant.
 - Le bucket historique public `students` et les photos existantes restent un périmètre de migration séparé.
@@ -82,7 +82,7 @@ Le bucket historique `students` reste public pour compatibilité des URLs de pho
 4. Tester le lookup financier minimal, le règlement, la détection de doublon et la dépense avec des fixtures/mocks ; aucune écriture de test dans les données financières Production.
 5. Tester l'enregistrement des présences et les refus d'un cours ou d'une classe non attribué avec des fixtures/mocks ; aucune présence de test dans Production.
 6. Vérifier les chemins Storage valides/invalides et les règles upsert avec des tests isolés/mocks, puis inspecter les policies installées en lecture seule. Ne pas téléverser de fichier de test dans le Storage Production.
-7. Migrer les endpoints historiques non couverts (modification/suppression élèves, classes, cours, enseignants), le scanner et le client mobile vers le contexte tenant.
+7. Migrer les opérations historiques non couvertes (modification/suppression élèves, classes, cours, enseignants), puis vérifier le scanner/mobile après fusion de PR #267. Lier les files offline au tenant d'origine avant d'activer la synchronisation après changement de compte.
 8. Migrer les anciennes photos publiques si la confidentialité est requise.
 9. Appliquer les migrations sur Production seulement après revue humaine, autorisation explicite, sauvegarde vérifiée et plan d'exécution/retour.
 
@@ -94,7 +94,7 @@ Le scanner PWA et le client Expo possèdent désormais un chemin tenant séparé
 - `GET /api/schools/<slug>/scan/context` : classes/cours du jour, limités à l'établissement et, pour un enseignant, à ses cours attribués.
 - `POST /api/schools/<slug>/scan` : prévisualisation QR et écriture d'une présence avec `school_id`, `updated_by` et `source='scan'`. La sélection de cours refuse les choix ambigus ; l'index unique reste l'autorité anti-doublon.
 - `GET /api/schools/<slug>/scan/dashboard` : agrégat du tableau de présence avec filtres RLS et `school_id`.
-- Les clients obtiennent l'appartenance via `/api/auth/context` et choisissent le préfixe tenant. Un compte legacy sans école continue d'utiliser les routes historiques.
+- Les clients obtiennent l'appartenance via `/api/auth/context` et utilisent exclusivement le préfixe tenant pour les opérations scolaires. Un compte sans membership actif ou sans slug valide est refusé ; aucun fallback vers les routes historiques globales n'est autorisé. PR #267 corrige le fallback PWA/mobile et reste en attente de fusion et de validation de version publiée.
 - Les clients échouent en mode fermé si le contexte d'établissement n'est pas disponible ; aucune bascule automatique vers une API non scopée n'est effectuée. DEV sans membership est refusé par les endpoints tenant.
 - Le client mobile et le scanner doivent être contrôlés séparément pour garantir que le rôle plateforme DEV ne devienne pas un rôle de pointage ou un accès scolaire. Cette migration des clients reste à vérifier.
 
