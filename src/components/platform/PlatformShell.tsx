@@ -96,7 +96,7 @@ export default function PlatformShell({ children, fullName, email }: Props) {
                 key={item.href}
                 href={item.href}
                 className={active ? `${styles.navItem} ${styles.navItemActive}` : styles.navItem}
-                aria-current={active ? "page" : undefined}
+                aria-current={item.href === current.href ? "page" : undefined}
                 onClick={() => setMobileNavOpen(false)}
               >
                 <span className={styles.navIcon}><PlatformIcon href={item.href} /></span>
