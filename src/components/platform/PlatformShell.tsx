@@ -223,7 +223,7 @@ export default function PlatformShell({ children, fullName, email }: Props) {
                 ))}
                 {!searchResults.length ? <p className={styles.searchEmpty}>Aucune page ne correspond à cette recherche.</p> : null}
               </div>
-              <p className={styles.searchFooter}>La recherche porte sur les rubriques de l'administration centrale.</p>
+              <p className={styles.searchFooter}>La recherche porte sur les rubriques de l&apos;administration centrale.</p>
             </section>
           </>
         ) : null}
