@@ -26,7 +26,13 @@ export async function GET(request: NextRequest, context: Context) {
     return NextResponse.json({ error: "profil_enseignant_non_associe" }, { status: 409 });
   }
 
-  const now = schoolInstant();
+  const { data: schoolSettings } = await access.supabase
+    .from("school_settings")
+    .select("timezone")
+    .eq("school_id", access.school.id)
+    .maybeSingle();
+  const timezone = schoolSettings?.timezone ?? "Africa/Conakry";
+  const now = schoolInstant(new Date(), timezone);
   let coursesQuery = access.supabase.from("courses")
     .select("id,nom,classe_id,salle,jour_semaine,heure_debut,heure_fin,teacher_id")
     .eq("school_id", access.school.id)
@@ -58,7 +64,7 @@ export async function GET(request: NextRequest, context: Context) {
   const response = NextResponse.json({
     jour: now.jour,
     heure: now.heure,
-    fuseau: "Africa/Conakry",
+    fuseau: timezone,
     classes: classesResult.data ?? [],
     cours: courseRows.map((course) => ({
       id: course.id,

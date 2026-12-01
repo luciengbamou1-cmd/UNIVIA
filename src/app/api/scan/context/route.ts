@@ -27,7 +27,13 @@ export async function GET(request: NextRequest) {
   }
 
   const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
-  const now = schoolInstant();
+  const { data: schoolSettings } = await supabase
+    .from("school_settings")
+    .select("timezone")
+    .eq("school_id", schoolId)
+    .maybeSingle();
+  const timezone = schoolSettings?.timezone ?? "Africa/Conakry";
+  const now = schoolInstant(new Date(), timezone);
   const [classesRes, coursesRes] = await Promise.all([
     supabase.from("classes").select("id, nom").eq("school_id", schoolId).eq("is_demo", false).is("archived_at", null).order("nom"),
     supabase
@@ -55,7 +61,7 @@ export async function GET(request: NextRequest) {
   const response = NextResponse.json({
     jour: now.jour,
     heure: now.heure,
-    fuseau: "Africa/Conakry",
+    fuseau: timezone,
     classes: classesRes.data ?? [],
     cours: courses.map((c) => ({
       ...c,
