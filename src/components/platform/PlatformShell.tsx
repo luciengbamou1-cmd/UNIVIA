@@ -31,6 +31,9 @@ function PlatformIcon({ href }: { href: string }) {
   if (href === "/platform/establishments") {
     return <svg {...common}><path d="M3 21V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v15M2 21h20M8 8h2m4 0h2m-8 4h2m4 0h2"/></svg>;
   }
+  if (href === "/platform/plans") {
+    return <svg {...common}><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-13 5h3"/></svg>;
+  }
   if (href === "/platform/accounts") {
     return <svg {...common}><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1m1-12h5m-2.5-2.5v5"/></svg>;
   }
