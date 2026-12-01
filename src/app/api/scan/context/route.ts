@@ -20,14 +20,23 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
+  // Require explicit tenant context
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
   const now = schoolInstant();
   const [classesRes, coursesRes] = await Promise.all([
-    supabase.from("classes").select("id, nom").order("nom"),
+    supabase.from("classes").select("id, nom").eq("school_id", schoolId).eq("is_demo", false).is("archived_at", null).order("nom"),
     supabase
       .from("courses")
       .select("id, nom, classe_id, salle, jour_semaine, heure_debut, heure_fin")
+      .eq("school_id", schoolId)
       .eq("jour_semaine", now.jourSemaine)
+      .eq("is_demo", false)
+      .is("archived_at", null)
       .order("heure_debut"),
   ]);
   if (classesRes.error || coursesRes.error) {

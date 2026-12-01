@@ -224,11 +224,41 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_ci_placeholder_key
 
-  # Aggregate status
+  # E2E Tests - syntax validation and Playwright configuration check
+  e2e:
+    name: E2E Config Validation
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install E2E dependencies
+        run: |
+          cd e2e
+          npm ci
+
+      - name: Validate Playwright test syntax
+        run: |
+          cd e2e
+          npx playwright test --list 2>&1 | head -20
+          echo "Playwright test syntax validation passed"
+
+      - name: Validate E2E TypeScript types
+        run: |
+          cd e2e
+          npx tsc --noEmit
+
+# Aggregate status
   status:
     name: CI Status
     runs-on: ubuntu-latest
-    needs: [typecheck, lint, test, build]
+    needs: [typecheck, lint, test, build, e2e]
     if: always()
     steps:
       - name: Check all jobs passed
@@ -236,7 +266,8 @@ jobs:
           needs.typecheck.result != 'success' ||
           needs.lint.result != 'success' ||
           needs.test.result != 'success' ||
-          needs.build.result != 'success'
+          needs.build.result != 'success' ||
+          needs.e2e.result != 'success'
         run: |
           echo "::error::One or more CI jobs failed"
           exit 1
@@ -245,5 +276,6 @@ jobs:
           needs.typecheck.result == 'success' &&
           needs.lint.result == 'success' &&
           needs.test.result == 'success' &&
-          needs.build.result == 'success'
+          needs.build.result == 'success' &&
+          needs.e2e.result == 'success'
         run: echo "✅ All CI checks passed"

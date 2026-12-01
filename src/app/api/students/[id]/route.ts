@@ -9,6 +9,13 @@ export async function PATCH(request: NextRequest, context: Context) {
   const accessToken = requestAccessToken(request);
   const auth = await requireAdmin(accessToken, request.cookies.get(REFRESH_COOKIE)?.value);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const { id } = await context.params;
   if (!UUID.test(id)) return NextResponse.json({ error: "identifiant_invalide" }, { status: 400 });
   let payload: unknown;
@@ -41,8 +48,8 @@ export async function PATCH(request: NextRequest, context: Context) {
     if (typeof body.classe_id !== "string" || !UUID.test(body.classe_id)) return NextResponse.json({ error: "classe_invalide" }, { status: 400 });
     const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
     const [{ data: current }, { data: nextClass }] = await Promise.all([
-      supabase.from("students").select("is_demo").eq("id", id).maybeSingle(),
-      supabase.from("classes").select("is_demo").eq("id", body.classe_id).is("archived_at", null).maybeSingle(),
+      supabase.from("students").select("is_demo").eq("id", id).eq("school_id", schoolId).maybeSingle(),
+      supabase.from("classes").select("is_demo").eq("id", body.classe_id).eq("school_id", schoolId).is("archived_at", null).maybeSingle(),
     ]);
     if (!current || !nextClass || Boolean(current.is_demo) !== Boolean(nextClass.is_demo)) return NextResponse.json({ error: "classe_invalide" }, { status: 400 });
     changes.classe_id = body.classe_id;
@@ -58,7 +65,7 @@ export async function PATCH(request: NextRequest, context: Context) {
 
   const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
   const { data, error } = await supabase.from("students").update({ ...changes, updated_at: new Date().toISOString() })
-    .eq("id", id).select("id,nom,prenom,code_qr,classe_id,email,telephone,photo_url,archived_at,is_demo").single();
+    .eq("id", id).eq("school_id", schoolId).select("id,nom,prenom,code_qr,classe_id,email,telephone,photo_url,archived_at,is_demo").single();
   if (error) return NextResponse.json({ error: error.code === "23505" ? "matricule_duplique" : "modification_impossible" }, { status: error.code === "23505" ? 409 : 500 });
   const response = NextResponse.json({ student: data });
   if (auth.session) setSessionCookies(response, auth.session);
@@ -69,6 +76,13 @@ export async function DELETE(request: NextRequest, context: Context) {
   const accessToken = requestAccessToken(request);
   const auth = await requireAdmin(accessToken, request.cookies.get(REFRESH_COOKIE)?.value);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const { id } = await context.params;
   if (!UUID.test(id)) return NextResponse.json({ error: "identifiant_invalide" }, { status: 400 });
   let payload: unknown;

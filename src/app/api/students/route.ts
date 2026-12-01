@@ -23,6 +23,12 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const params = request.nextUrl.searchParams;
   const includeDemo = auth.user.role === "dev" && params.get("demo") === "1";
   const archived = params.get("archived") === "1";
@@ -41,6 +47,7 @@ export async function GET(request: NextRequest) {
   let query = createServerSupabase(auth.session?.access_token ?? accessToken)
     .from("students")
     .select("id, nom, prenom, code_qr, classe_id, email, telephone, photo_url, archived_at, is_demo, created_at", { count: "exact" })
+    .eq("school_id", schoolId)
     .order("nom")
     .range((page - 1) * perPage, page * perPage - 1);
   query = query.eq("is_demo", includeDemo);
@@ -59,6 +66,13 @@ export async function POST(request: NextRequest) {
   const accessToken = requestAccessToken(request);
   const auth = await requireAdmin(accessToken, request.cookies.get(REFRESH_COOKIE)?.value);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
+  // Require explicit tenant context
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   let payload: unknown;
   try { payload = await request.json(); } catch {
     return NextResponse.json({ error: "corps_invalide" }, { status: 400 });
@@ -79,12 +93,17 @@ export async function POST(request: NextRequest) {
 
   const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
   const { data: classroom, error: classError } = await supabase.from("classes")
-    .select("id,is_demo").eq("id", classeId).is("archived_at", null).maybeSingle();
+    .select("id,is_demo")
+    .eq("id", classeId)
+    .eq("school_id", schoolId)
+    .is("archived_at", null)
+    .maybeSingle();
   if (classError || !classroom || Boolean(classroom.is_demo) !== isDemo) {
     return NextResponse.json({ error: "classe_invalide" }, { status: 400 });
   }
 
   const { data, error } = await supabase.from("students").insert({
+    school_id: schoolId,
     nom, prenom, code_qr: codeQr, classe_id: classeId, email, telephone, is_demo: isDemo,
   }).select("id,nom,prenom,code_qr,classe_id,email,telephone,photo_url,is_demo,created_at").single();
   if (error) return NextResponse.json({ error: error.code === "23505" ? "matricule_duplique" : "creation_impossible" }, { status: error.code === "23505" ? 409 : 500 });

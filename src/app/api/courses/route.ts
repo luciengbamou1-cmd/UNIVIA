@@ -14,11 +14,12 @@ function minutes(time: string): number {
 
 async function findConflict(
   supabase: ReturnType<typeof createServerSupabase>,
-  course: { id?: string; classe_id: string; teacher_id?: string | null; enseignant?: string | null; salle?: string | null; jour_semaine: number; heure_debut: string; heure_fin: string; is_demo: boolean }
+  course: { id?: string; school_id: string; classe_id: string; teacher_id?: string | null; enseignant?: string | null; salle?: string | null; jour_semaine: number; heure_debut: string; heure_fin: string; is_demo: boolean }
 ): Promise<string | null> {
   const { data, error } = await supabase.from("courses")
     .select("id,classe_id,teacher_id,enseignant,salle,heure_debut,heure_fin")
     .eq("jour_semaine", course.jour_semaine)
+    .eq("school_id", course.school_id)
     .eq("is_demo", course.is_demo)
     .is("archived_at", null);
   if (error) return "vérification_conflits_indisponible";
@@ -41,6 +42,13 @@ export async function GET(request: NextRequest) {
       { status: 429, headers: { "Retry-After": String(Math.ceil((rl.resetAt - Date.now()) / 1000)) } }
     );
   }
+
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const params = request.nextUrl.searchParams;
   const includeDemo = auth.user.role === "dev" && params.get("demo") === "1";
   const archived = params.get("archived") === "1";
@@ -60,6 +68,7 @@ export async function GET(request: NextRequest) {
   let query = createServerSupabase(auth.session?.access_token ?? accessToken)
     .from("courses")
     .select("id,nom,classe_id,salle,jour_semaine,heure_debut,heure_fin,enseignant,teacher_id,archived_at,is_demo,classes(id,nom)", { count: "exact" })
+    .eq("school_id", schoolId)
     .order("jour_semaine").order("heure_debut")
     .range((page - 1) * perPage, page * perPage - 1);
   query = query.eq("is_demo", includeDemo);
@@ -83,6 +92,13 @@ export async function POST(request: NextRequest) {
   const accessToken = requestAccessToken(request);
   const auth = await requireAdmin(accessToken, request.cookies.get(REFRESH_COOKIE)?.value);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
+  // Require explicit tenant context
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   let payload: unknown;
   try { payload = await request.json(); } catch { return NextResponse.json({ error: "corps_invalide" }, { status: 400 }); }
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return NextResponse.json({ error: "corps_invalide" }, { status: 400 });
@@ -107,13 +123,13 @@ export async function POST(request: NextRequest) {
 
   const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
   const { data: classroom } = await supabase.from("classes").select("id,is_demo")
-    .eq("id", classeId).is("archived_at", null).maybeSingle();
+    .eq("id", classeId).eq("school_id", schoolId).is("archived_at", null).maybeSingle();
   if (!classroom || Boolean(classroom.is_demo) !== isDemo) return NextResponse.json({ error: "classe_invalide" }, { status: 400 });
 
   let enseignant = manualTeacher;
   if (teacherId) {
     const { data: teacher, error: teacherError } = await supabase.from("teachers")
-      .select("id,nom,prenom,is_demo,archived_at").eq("id", teacherId).maybeSingle();
+      .select("id,nom,prenom,is_demo,archived_at").eq("id", teacherId).eq("school_id", schoolId).maybeSingle();
     if (teacherError) return NextResponse.json({ error: "enseignant_indisponible" }, { status: 500 });
     if (!teacher || teacher.archived_at || Boolean(teacher.is_demo) !== isDemo) {
       return NextResponse.json({ error: "enseignant_invalide" }, { status: 400 });
@@ -122,13 +138,13 @@ export async function POST(request: NextRequest) {
   }
 
   const conflict = await findConflict(supabase, {
-    classe_id: classeId, teacher_id: teacherId, enseignant, salle, jour_semaine: day,
+    school_id: schoolId, classe_id: classeId, teacher_id: teacherId, enseignant, salle, jour_semaine: day,
     heure_debut: heureDebut, heure_fin: heureFin, is_demo: isDemo,
   });
   if (conflict) return NextResponse.json({ error: conflict }, { status: 409 });
 
   const { data, error } = await supabase.from("courses").insert({
-    nom, classe_id: classeId, jour_semaine: day, heure_debut: heureDebut, heure_fin: heureFin,
+    school_id: schoolId, nom, classe_id: classeId, jour_semaine: day, heure_debut: heureDebut, heure_fin: heureFin,
     salle, enseignant, teacher_id: teacherId, is_demo: isDemo,
   }).select("id,nom,classe_id,salle,jour_semaine,heure_debut,heure_fin,enseignant,teacher_id,is_demo,archived_at").single();
   if (error?.code === "23P01") return NextResponse.json({ error: "conflit_horaire_concurrent" }, { status: 409 });

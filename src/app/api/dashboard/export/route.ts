@@ -23,6 +23,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const params = request.nextUrl.searchParams;
   const date = params.get("date") ?? schoolInstant().jour;
   if (!isIsoDate(date)) {
@@ -34,12 +40,13 @@ export async function GET(request: NextRequest) {
 
   const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
   const [classesRes, coursesRes, studentsRes, attendanceRes] = await Promise.all([
-    supabase.from("classes").select("id, nom"),
-    supabase.from("courses").select("id, nom, classe_id, jour_semaine, heure_debut, heure_fin"),
-    supabase.from("students").select("id, nom, classe_id").order("nom"),
+    supabase.from("classes").select("id, nom").eq("school_id", schoolId),
+    supabase.from("courses").select("id, nom, classe_id, jour_semaine, heure_debut, heure_fin").eq("school_id", schoolId),
+    supabase.from("students").select("id, nom, classe_id").eq("school_id", schoolId).order("nom"),
     supabase
       .from("attendance")
       .select("student_id, course_id")
+      .eq("school_id", schoolId)
       .gte("scanned_at", startAt)
       .lt("scanned_at", endAt),
   ]);

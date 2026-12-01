@@ -47,6 +47,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   // Use the rotated access token immediately when requireAdmin refreshes a session.
   const effectiveAccessToken = auth.session?.access_token ?? accessToken!;
   const supabase = createServerSupabase(effectiveAccessToken);
@@ -96,11 +102,12 @@ export async function POST(request: NextRequest) {
 
   const now = schoolInstant();
 
-  // 1) Élève par code QR
+  // 1) Élève par code QR (tenant-scoped)
   const { data: student, error: studentError } = await supabase
     .from("students")
     .select("id, nom, classe_id, is_demo")
     .eq("code_qr", codeQr)
+    .eq("school_id", schoolId)
     .is("archived_at", null)
     .single();
   if (studentError) {
@@ -124,6 +131,7 @@ export async function POST(request: NextRequest) {
     .from("classes")
     .select("nom, is_demo")
     .eq("id", student.classe_id)
+    .eq("school_id", schoolId)
     .eq("is_demo", student.is_demo)
     .is("archived_at", null)
     .single();
@@ -136,6 +144,7 @@ export async function POST(request: NextRequest) {
     .from("courses")
     .select("id, nom, salle, is_demo, jour_semaine, heure_debut, heure_fin")
     .eq("classe_id", student.classe_id)
+    .eq("school_id", schoolId)
     .eq("is_demo", student.is_demo)
     .is("archived_at", null)
     .eq("jour_semaine", now.jourSemaine);
@@ -208,7 +217,7 @@ export async function POST(request: NextRequest) {
   // admin et un seul pointage par élève/cours/journée scolaire.
   const { data: presence, error: insertError } = await supabase
     .from("attendance")
-    .insert({ student_id: student.id, course_id: course.id })
+    .insert({ school_id: schoolId, student_id: student.id, course_id: course.id })
     .select("id, scanned_at")
     .single();
   if (insertError) {

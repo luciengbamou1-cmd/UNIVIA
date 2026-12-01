@@ -9,6 +9,13 @@ export async function PATCH(request: NextRequest, context: Context) {
   const accessToken = requestAccessToken(request);
   const auth = await requireAdmin(accessToken, request.cookies.get(REFRESH_COOKIE)?.value);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const { id } = await context.params;
   if (!UUID.test(id)) return NextResponse.json({ error: "identifiant_invalide" }, { status: 400 });
 
@@ -21,7 +28,7 @@ export async function PATCH(request: NextRequest, context: Context) {
   const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
   const { data: current, error: currentError } = await supabase.from("teachers")
     .select("id,nom,prenom,email,telephone,hourly_rate_gnf,archived_at,is_demo")
-    .eq("id", id).maybeSingle();
+    .eq("id", id).eq("school_id", schoolId).maybeSingle();
   if (currentError) return NextResponse.json({ error: "enseignant_indisponible" }, { status: 500 });
   if (!current) return NextResponse.json({ error: "enseignant_introuvable" }, { status: 404 });
 
@@ -59,7 +66,7 @@ export async function PATCH(request: NextRequest, context: Context) {
   if (Object.keys(changes).length === 0) return NextResponse.json({ error: "aucune_modification" }, { status: 400 });
   changes.updated_at = new Date().toISOString();
 
-  const { data, error } = await supabase.from("teachers").update(changes).eq("id", id)
+  const { data, error } = await supabase.from("teachers").update(changes).eq("id", id).eq("school_id", schoolId)
     .select("id,nom,prenom,email,telephone,hourly_rate_gnf,archived_at,is_demo,created_at").single();
   if (error) {
     const duplicateEmail = error.code === "23505";

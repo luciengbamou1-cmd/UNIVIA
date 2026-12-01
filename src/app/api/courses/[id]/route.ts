@@ -11,6 +11,13 @@ export async function PATCH(request: NextRequest, context: Context) {
   const accessToken = requestAccessToken(request);
   const auth = await requireAdmin(accessToken, request.cookies.get(REFRESH_COOKIE)?.value);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const { id } = await context.params;
   if (!UUID.test(id)) return NextResponse.json({ error: "identifiant_invalide" }, { status: 400 });
   let payload: unknown;
@@ -20,7 +27,7 @@ export async function PATCH(request: NextRequest, context: Context) {
   const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
   const { data: current, error: currentError } = await supabase.from("courses")
     .select("id,classe_id,nom,salle,enseignant,teacher_id,jour_semaine,heure_debut,heure_fin,is_demo")
-    .eq("id", id).maybeSingle();
+    .eq("id", id).eq("school_id", schoolId).maybeSingle();
   if (currentError || !current) return NextResponse.json({ error: "cours_introuvable" }, { status: 404 });
 
   const changes: Record<string, unknown> = {};
@@ -45,13 +52,13 @@ export async function PATCH(request: NextRequest, context: Context) {
     if (typeof body.archived !== "boolean") return NextResponse.json({ error: "statut_invalide" }, { status: 400 });
     changes.archived_at = body.archived ? new Date().toISOString() : null;
   }
-  const { data: classroom } = await supabase.from("classes").select("is_demo").eq("id", classeId).is("archived_at", null).maybeSingle();
+  const { data: classroom } = await supabase.from("classes").select("is_demo").eq("id", classeId).eq("school_id", schoolId).is("archived_at", null).maybeSingle();
   if (!classroom || Boolean(classroom.is_demo) !== Boolean(current.is_demo)) return NextResponse.json({ error: "classe_invalide" }, { status: 400 });
 
   let enseignant = manualTeacher;
   if (teacherId) {
     const { data: teacher, error: teacherError } = await supabase.from("teachers")
-      .select("id,nom,prenom,is_demo,archived_at").eq("id", teacherId).maybeSingle();
+      .select("id,nom,prenom,is_demo,archived_at").eq("id", teacherId).eq("school_id", schoolId).maybeSingle();
     if (teacherError) return NextResponse.json({ error: "enseignant_indisponible" }, { status: 500 });
     if (!teacher || teacher.archived_at || Boolean(teacher.is_demo) !== Boolean(current.is_demo)) {
       return NextResponse.json({ error: "enseignant_invalide" }, { status: 400 });
@@ -62,7 +69,7 @@ export async function PATCH(request: NextRequest, context: Context) {
   if (body.archived !== true) {
     const { data: conflicts, error: conflictError } = await supabase.from("courses")
       .select("id,classe_id,teacher_id,enseignant,salle,heure_debut,heure_fin")
-      .eq("jour_semaine", day).eq("is_demo", current.is_demo).is("archived_at", null);
+      .eq("jour_semaine", day).eq("is_demo", current.is_demo).eq("school_id", schoolId).is("archived_at", null);
     if (conflictError) return NextResponse.json({ error: "verification_conflits_indisponible" }, { status: 500 });
     const conflict = findScheduleConflict({
       id, classe_id: classeId, teacher_id: teacherId, enseignant, salle, heure_debut: start, heure_fin: end,
@@ -82,7 +89,7 @@ export async function PATCH(request: NextRequest, context: Context) {
   changes.enseignant = enseignant;
   changes.teacher_id = teacherId;
   changes.updated_at = new Date().toISOString();
-  const { data, error } = await supabase.from("courses").update(changes).eq("id", id)
+  const { data, error } = await supabase.from("courses").update(changes).eq("id", id).eq("school_id", schoolId)
     .select("id,nom,classe_id,salle,jour_semaine,heure_debut,heure_fin,enseignant,teacher_id,archived_at,is_demo").single();
   if (error?.code === "23P01") return NextResponse.json({ error: "conflit_horaire_concurrent" }, { status: 409 });
   if (error) return NextResponse.json({ error: "modification_impossible" }, { status: 500 });
@@ -95,6 +102,13 @@ export async function DELETE(request: NextRequest, context: Context) {
   const accessToken = requestAccessToken(request);
   const auth = await requireAdmin(accessToken, request.cookies.get(REFRESH_COOKIE)?.value);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const { id } = await context.params;
   if (!UUID.test(id)) return NextResponse.json({ error: "identifiant_invalide" }, { status: 400 });
   let body: unknown;
@@ -104,12 +118,12 @@ export async function DELETE(request: NextRequest, context: Context) {
   }
   const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
   const { count, error: activitiesError } = await supabase.from("teacher_activities")
-    .select("id", { count: "exact", head: true }).eq("course_id", id);
+    .select("id", { count: "exact", head: true }).eq("course_id", id).eq("school_id", schoolId);
   if (activitiesError) return NextResponse.json({ error: "suppression_impossible" }, { status: 500 });
   if ((count ?? 0) > 0) {
     return NextResponse.json({ error: "cours_avec_activites_enseignant" }, { status: 409 });
   }
-  const { error } = await supabase.from("courses").delete().eq("id", id);
+  const { error } = await supabase.from("courses").delete().eq("id", id).eq("school_id", schoolId);
   if (error?.code === "23503") {
     return NextResponse.json({ error: "cours_avec_activites_enseignant" }, { status: 409 });
   }

@@ -38,6 +38,7 @@ export type AuthUser = {
   id: string;
   email: string | null;
   role: OperationalRole;
+  schoolId?: string;
 };
 
 /** Rôle admin lu dans app_metadata (jamais user_metadata). */
@@ -167,7 +168,7 @@ export async function requireAdmin(
   // suspended from retaining access to legacy ADMIN APIs.
   const { data: membership, error: membershipError } = await roleClient
     .from("school_memberships")
-    .select("role,status")
+    .select("role,status,school_id")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -191,7 +192,7 @@ export async function requireAdmin(
     }
     return {
       ok: true,
-      user: { id: user.id, email: user.email ?? null, role: "admin" },
+      user: { id: user.id, email: user.email ?? null, role: "admin", schoolId: membership.school_id },
       session,
     };
   }

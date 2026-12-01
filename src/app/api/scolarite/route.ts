@@ -29,6 +29,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const params = request.nextUrl.searchParams;
   const classe = params.get("classe") ?? undefined;
   const statutParam = params.get("statut");
@@ -43,10 +49,10 @@ export async function GET(request: NextRequest) {
 
   const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
   const [classesRes, elevesWithPhotoRes, fraisRes, reglementsRes] = await Promise.all([
-    supabase.from("classes").select("id, nom").order("nom"),
-    supabase.from("students").select("id, nom, classe_id, photo_url").order("nom"),
-    supabase.from("fees").select("id, classe_id, libelle, annee_scolaire, montant_gnf, echeance"),
-    supabase.from("payments").select("id, student_id, fee_id, montant_gnf, recu_le, note"),
+    supabase.from("classes").select("id, nom").eq("school_id", schoolId).order("nom"),
+    supabase.from("students").select("id, nom, classe_id, photo_url").eq("school_id", schoolId).order("nom"),
+    supabase.from("fees").select("id, classe_id, libelle, annee_scolaire, montant_gnf, echeance").eq("school_id", schoolId),
+    supabase.from("payments").select("id, student_id, fee_id, montant_gnf, recu_le, note").eq("school_id", schoolId),
   ]);
 
   // Keep the legacy Scolarité endpoint working until photo_url is migrated.

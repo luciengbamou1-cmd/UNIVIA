@@ -35,6 +35,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const body = (await request.json().catch(() => null)) as Body | null;
   if (!body) {
     return NextResponse.json({ error: "corps_invalide" }, { status: 400 });
@@ -50,8 +56,8 @@ export async function POST(request: NextRequest) {
   // A payment must refer to a fee configured for the selected student's class.
   // RLS remains the authority for which class rows this account may access.
   const [{ data: student, error: studentError }, { data: fee, error: feeError }] = await Promise.all([
-    supabase.from("students").select("id,classe_id").eq("id", body.student_id!).is("archived_at", null).maybeSingle(),
-    supabase.from("fees").select("id,classe_id").eq("id", body.fee_id!).maybeSingle(),
+    supabase.from("students").select("id,classe_id").eq("id", body.student_id!).eq("school_id", schoolId).is("archived_at", null).maybeSingle(),
+    supabase.from("fees").select("id,classe_id").eq("id", body.fee_id!).eq("school_id", schoolId).maybeSingle(),
   ]);
   if (studentError || feeError) {
     return NextResponse.json({ error: "erreur_base" }, { status: 500 });
@@ -63,6 +69,7 @@ export async function POST(request: NextRequest) {
   const { data: existing, error: readError } = await supabase
     .from("payments")
     .select("id, student_id, fee_id, montant_gnf, recu_le, note")
+    .eq("school_id", schoolId)
     .eq("student_id", body.student_id!)
     .eq("fee_id", body.fee_id!);
   if (readError) {
@@ -77,6 +84,7 @@ export async function POST(request: NextRequest) {
   });
 
   const { error: insertError } = await supabase.from("payments").insert({
+    school_id: schoolId,
     student_id: body.student_id,
     fee_id: body.fee_id,
     montant_gnf: body.montant_gnf,

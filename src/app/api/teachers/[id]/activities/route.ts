@@ -13,12 +13,19 @@ export async function GET(request: NextRequest, context: Context) {
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const rateLimit = applyRateLimit(request, { max: 60, windowMs: 60_000, keyPrefix: "api:teacher-activities" });
   if (!rateLimit.allowed) return NextResponse.json({ error: "trop_de_requetes" }, { status: 429 });
+
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const { id } = await context.params;
   if (!UUID.test(id)) return NextResponse.json({ error: "identifiant_invalide" }, { status: 400 });
   const includeDemo = auth.user.role === "dev" && request.nextUrl.searchParams.get("demo") === "1";
   const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
   const { data: teacher, error: teacherError } = await supabase.from("teachers")
-    .select("id").eq("id", id).eq("is_demo", includeDemo).maybeSingle();
+    .select("id").eq("id", id).eq("school_id", schoolId).eq("is_demo", includeDemo).maybeSingle();
   if (teacherError) return NextResponse.json({ error: "enseignant_indisponible" }, { status: 500 });
   if (!teacher) return NextResponse.json({ error: "enseignant_introuvable" }, { status: 404 });
 
@@ -44,6 +51,13 @@ export async function POST(request: NextRequest, context: Context) {
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const rateLimit = applyRateLimit(request, { max: 60, windowMs: 60_000, keyPrefix: "api:teacher-activities-write" });
   if (!rateLimit.allowed) return NextResponse.json({ error: "trop_de_requetes" }, { status: 429 });
+
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const { id } = await context.params;
   if (!UUID.test(id)) return NextResponse.json({ error: "identifiant_invalide" }, { status: 400 });
   let payload: unknown;

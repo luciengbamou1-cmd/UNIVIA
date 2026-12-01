@@ -19,6 +19,12 @@ export async function GET(request: NextRequest) {
   const rateLimit = applyRateLimit(request, { max: 60, windowMs: 60_000, keyPrefix: "api:teachers" });
   if (!rateLimit.allowed) return NextResponse.json({ error: "trop_de_requetes" }, { status: 429 });
 
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const params = request.nextUrl.searchParams;
   const includeDemo = auth.user.role === "dev" && params.get("demo") === "1";
   const archived = params.get("archived") === "1";
@@ -31,6 +37,7 @@ export async function GET(request: NextRequest) {
   const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
   let query = supabase.from("teachers")
     .select("id,nom,prenom,email,telephone,hourly_rate_gnf,archived_at,is_demo,created_at", { count: "exact" })
+    .eq("school_id", schoolId)
     .eq("is_demo", includeDemo)
     .order("nom").order("prenom")
     .range((page - 1) * perPage, page * perPage - 1);
@@ -44,6 +51,7 @@ export async function GET(request: NextRequest) {
     const result = await supabase.from("courses")
       .select("id,nom,classe_id,salle,jour_semaine,heure_debut,heure_fin,teacher_id,archived_at,classes(nom)")
       .in("teacher_id", teacherIds)
+      .eq("school_id", schoolId)
       .eq("is_demo", includeDemo)
       .is("archived_at", null)
       .order("jour_semaine").order("heure_debut");
@@ -75,6 +83,13 @@ export async function POST(request: NextRequest) {
   const accessToken = requestAccessToken(request);
   const auth = await requireAdmin(accessToken, request.cookies.get(REFRESH_COOKIE)?.value);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
+  // Require explicit tenant context
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   let payload: unknown;
   try { payload = await request.json(); } catch { return NextResponse.json({ error: "corps_invalide" }, { status: 400 }); }
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
@@ -96,6 +111,7 @@ export async function POST(request: NextRequest) {
 
   const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
   const { data, error } = await supabase.from("teachers").insert({
+    school_id: schoolId,
     nom, prenom, email: email?.toLowerCase() ?? null, telephone,
     hourly_rate_gnf: rate, is_demo: isDemo,
   }).select("id,nom,prenom,email,telephone,hourly_rate_gnf,archived_at,is_demo,created_at").single();

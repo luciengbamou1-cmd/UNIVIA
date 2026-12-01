@@ -14,6 +14,12 @@ export async function GET(request: NextRequest) {
   const auth = await requireAdmin(accessToken, request.cookies.get(REFRESH_COOKIE)?.value);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const params = request.nextUrl.searchParams;
   const studentId = params.get("student_id") ?? "";
   const feeId = params.get("fee_id");
@@ -26,6 +32,7 @@ export async function GET(request: NextRequest) {
     .from("students")
     .select("id,classe_id")
     .eq("id", studentId)
+    .eq("school_id", schoolId)
     .is("archived_at", null)
     .maybeSingle();
   if (studentError) return NextResponse.json({ error: "erreur_base" }, { status: 500 });
@@ -34,6 +41,7 @@ export async function GET(request: NextRequest) {
   let query = supabase
     .from("payments")
     .select("id,student_id,fee_id,montant_gnf,recu_le,note")
+    .eq("school_id", schoolId)
     .eq("student_id", studentId)
     .order("recu_le", { ascending: false })
     .limit(100);
