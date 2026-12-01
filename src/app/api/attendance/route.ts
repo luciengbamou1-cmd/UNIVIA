@@ -22,6 +22,12 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const params = request.nextUrl.searchParams;
   const date = params.get("date") ?? schoolInstant().jour;
   if (!isIsoDate(date)) return NextResponse.json({ error: "date_invalide" }, { status: 400 });
@@ -43,7 +49,8 @@ export async function GET(request: NextRequest) {
   let query = supabase.from("attendance").select(
     "id,student_id,course_id,scanned_at,statut,source,motif,updated_by,students!inner(id,nom,prenom,code_qr,classe_id,is_demo),courses!inner(id,nom,classe_id,salle)",
     { count: "exact" }
-  ).gte("scanned_at", startAt).lt("scanned_at", endAt).order("scanned_at", { ascending: false })
+  ).eq("school_id", schoolId)
+    .gte("scanned_at", startAt).lt("scanned_at", endAt).order("scanned_at", { ascending: false })
     .range((page - 1) * perPage, page * perPage - 1);
   query = query.eq("students.is_demo", includeDemo);
   if (params.get("classe")) query = query.eq("students.classe_id", params.get("classe")!);
@@ -62,6 +69,13 @@ export async function POST(request: NextRequest) {
   const accessToken = requestAccessToken(request);
   const auth = await requireAdmin(accessToken, request.cookies.get(REFRESH_COOKIE)?.value);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
+  // Require explicit tenant context
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   let payload: unknown;
   try { payload = await request.json(); } catch { return NextResponse.json({ error: "corps_invalide" }, { status: 400 }); }
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return NextResponse.json({ error: "corps_invalide" }, { status: 400 });
@@ -79,8 +93,8 @@ export async function POST(request: NextRequest) {
 
   const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
   const [{ data: student, error: studentError }, { data: course, error: courseError }] = await Promise.all([
-    supabase.from("students").select("id,classe_id,is_demo").eq("id", studentId).is("archived_at", null).maybeSingle(),
-    supabase.from("courses").select("id,classe_id,is_demo,jour_semaine").eq("id", courseId).is("archived_at", null).maybeSingle(),
+    supabase.from("students").select("id,classe_id,is_demo").eq("id", studentId).eq("school_id", schoolId).is("archived_at", null).maybeSingle(),
+    supabase.from("courses").select("id,classe_id,is_demo,jour_semaine").eq("id", courseId).eq("school_id", schoolId).is("archived_at", null).maybeSingle(),
   ]);
   if (studentError || courseError) return NextResponse.json({ error: "erreur_base" }, { status: 500 });
   if (!student || !course || student.classe_id !== course.classe_id || Boolean(student.is_demo) !== Boolean(course.is_demo) || course.jour_semaine !== weekdayOfIso(date)) {
@@ -90,6 +104,7 @@ export async function POST(request: NextRequest) {
   // Conakry is UTC+0; this timestamp preserves the selected school date and time.
   const scannedAt = new Date(`${date}T${time}:00.000Z`).toISOString();
   const { data, error } = await supabase.from("attendance").insert({
+    school_id: schoolId,
     student_id: studentId,
     course_id: courseId,
     scanned_at: scannedAt,
