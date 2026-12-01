@@ -394,7 +394,7 @@ export default function NotificationCenter() {
                   </div>
                 ))}
                 {!Object.keys(preferences.category_preferences ?? {}).length ? (
-                  <p className={styles.empty}>Aucune préférence de catégorie n'est configurée pour ce compte.</p>
+                  <p className={styles.empty}>Aucune préférence de catégorie n&apos;est configurée pour ce compte.</p>
                 ) : null}
               </div>
               <div className={styles.formGrid}>
