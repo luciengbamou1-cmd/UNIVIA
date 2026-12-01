@@ -9,6 +9,7 @@ const migration = readFileSync(
 const assertions = readFileSync("supabase/tests/platform_role_tenant_isolation.sql", "utf8");
 const auth = readFileSync("src/lib/auth.ts", "utf8");
 const accountAccess = readFileSync("src/lib/account-access.ts", "utf8");
+const membershipPolicy = readFileSync("src/lib/school-membership-policy.ts", "utf8");
 const schoolAccess = readFileSync("src/lib/school-access.ts", "utf8");
 const platformAccess = readFileSync("src/lib/platform-access.ts", "utf8");
 const tenantDashboard = readFileSync("src/app/[slug]/dashboard/page.tsx", "utf8");
@@ -42,7 +43,9 @@ test("read-only SQL assertions cover the platform bypass and all tenant resolver
 test("legacy school guard denies platform DEV and unassigned users after membership migration", () => {
   assert.ok(auth.includes('if (roleRow?.role === "dev")'));
   assert.ok(!auth.includes("Only users without a school membership keep the old platform ADMIN access."));
-  assert.ok(accountAccess.includes("if (!membership) return null;"));
+  assert.ok(accountAccess.includes("resolveSchoolMembership("));
+  assert.ok(membershipPolicy.includes('membership.status !== "active"'));
+  assert.ok(membershipPolicy.includes('if (!membership) return { kind: "denied" };'));
   assert.ok(schoolAccess.includes("const role = resolveTenantRole("));
   assert.ok(platformAccess.includes('account.role !== "dev"'));
 });
