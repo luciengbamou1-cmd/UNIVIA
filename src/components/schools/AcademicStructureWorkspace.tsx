@@ -35,8 +35,6 @@ type AcademicRules = {
 };
 
 type Tab = "structure" | "calendar" | "curriculum" | "rules";
-type ListResult<T> = { [key: string]: T[] };
-
 async function readJson<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -106,7 +104,6 @@ export default function AcademicStructureWorkspace({ slug }: { slug: string }) {
   const [yearLabel, setYearLabel] = useState("2026-2027");
   const [yearStart, setYearStart] = useState("2026-10-01");
   const [yearEnd, setYearEnd] = useState("2027-07-31");
-  const [yearCurrent, setYearCurrent] = useState(true);
   const [semesterNumber, setSemesterNumber] = useState("1");
   const [semesterLabel, setSemesterLabel] = useState("Semestre 1");
   const [semesterStart, setSemesterStart] = useState("2026-10-01");
@@ -352,8 +349,8 @@ export default function AcademicStructureWorkspace({ slug }: { slug: string }) {
   async function createYear(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await runCreate("year",
-      () => post<AcademicYear>("/academic-years", { label: yearLabel, start_date: yearStart, end_date: yearEnd, is_current: yearCurrent }, "academic_year"),
-      (value) => { setYears((rows) => [...rows.filter((row) => !(value.is_current && row.is_current)), value].sort((a, b) => b.start_date.localeCompare(a.start_date))); setYearId(value.id); },
+      () => post<AcademicYear>("/academic-years", { label: yearLabel, start_date: yearStart, end_date: yearEnd, is_current: false }, "academic_year"),
+      (value) => { setYears((rows) => [...rows, value].sort((a, b) => b.start_date.localeCompare(a.start_date))); setYearId(value.id); },
       "Année académique créée."
     );
   }
@@ -573,7 +570,7 @@ export default function AcademicStructureWorkspace({ slug }: { slug: string }) {
                   <input type="date" required className={styles.input} value={yearEnd} onChange={(event) => setYearEnd(event.target.value)} />
                 </label>
               </div>
-              <label className={styles.preferenceRow}><span>Définir comme année courante</span><input type="checkbox" checked={yearCurrent} onChange={(event) => setYearCurrent(event.target.checked)} /></label>
+              <p className={styles.hint}>La définition de l'année courante reste gérée par l'administration centrale : l'API actuelle désactive l'année courante avant l'insertion, sans transaction atomique.</p>
               <button className={styles.button} type="submit" disabled={busy !== null}>{busy === "year" ? "Création…" : "Créer l'année académique"}</button>
             </form>
             <div className={styles.manager} style={{ marginTop: 14 }}>
