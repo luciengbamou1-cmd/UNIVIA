@@ -15,14 +15,14 @@
 
 ## Capacités coarse-grained actuellement codées
 
-| Rôle | school_read | academic_write | finance_read | finance_write | teacher_workspace | Accès plateforme |
+| Rôle | school_read | academic_read | academic_write | finance_read | finance_write | teacher_workspace | Accès plateforme |
 |---|---:|---:|---:|---:|---:|---|
 | `dev` | Non | Non | Non | Non | Non | Oui, API plateforme dédiée |
-| `director` | Oui* | Oui* | Oui* | Oui* | Non | Non |
-| `admin` | Oui* | Oui* | Oui* | Oui* | Non | Non |
-| `accountant` | Oui* | Non | Oui* | Oui* | Non | Non |
-| `registrar` | Oui* | Oui* | Non | Non | Non | Non |
-| `teacher` | Oui* | Non | Non | Non | Oui* | Non |
+| `director` | Oui* | Oui* | Oui* | Oui* | Oui* | Non | Non |
+| `admin` | Oui* | Oui* | Oui* | Oui* | Oui* | Non | Non |
+| `accountant` | Oui* | Non | Non | Oui* | Oui* | Non | Non |
+| `registrar` | Oui* | Oui* | Oui* | Non | Non | Non | Non |
+| `teacher` | Oui* | Non | Non | Non | Non | Oui* | Non |
 
 `*` Les capacités sont des regroupements, pas des autorisations universelles sur toutes les tables et tous les verbes. Les routes peuvent imposer une affectation à un cours, une classe, une période ou un état particulier ; RLS restreint les lignes et colonnes.
 
@@ -46,7 +46,7 @@ Les mentions « selon RLS » indiquent que des contrôles existent dans les migr
 
 - `resolveSignedInAccount` vérifie le JWT et résout le rôle plateforme ou le membership scolaire ; un membership suspendu ou absent est refusé une fois la table installée.
 - `resolveSchoolAccess` exige un rôle scolaire connu et l'égalité entre le slug demandé et celui du membership.
-- `roleCanAccess` contient la matrice coarse-grained ; `isSchoolRole` exclut les rôles plateforme.
+- `roleCanAccess` contient la matrice coarse-grained ; `academic_read` autorise la lecture des inscriptions académiques indépendamment de la comptabilité, tandis que `academic_write` autorise les opérations de création/modification ; `isSchoolRole` exclut les rôles plateforme.
 - `requireAdmin` reste réservé aux anciennes routes scolaires non migrées et accepte `director`/`admin` avec membership actif. Le fallback legacy n'est permis que si la table membership n'existe réellement pas.
 - `requirePlatformDev` protège les API plateforme à privilèges élevés ; il ne donne aucun accès tenant.
 - Les routes `/api/schools/{slug}/...` doivent résoudre le tenant, tester la permission/action et filtrer les requêtes par `school_id`.
