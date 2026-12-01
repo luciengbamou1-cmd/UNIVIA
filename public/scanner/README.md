@@ -5,10 +5,14 @@ Application mobile-first de pointage (agents de salle), servie depuis `/scanner/
 ## Données réelles
 
 - Connexion : `POST /api/auth/login` (cookies httpOnly same-origin).
-- Contexte : `GET /api/scan/context` (classes + cours du jour Conakry, statut actif).
-- Pointage : `POST /api/scan` (validation serveur : élève, cours actif, salle,
-  anti-doublon).
-- Compteur : `GET /api/dashboard` (effectif et présents confirmés du cours).
+- Contexte : après résolution de `GET /api/auth/context`, la PWA exige un
+  membership actif et appelle `GET /api/schools/{slug}/scan/context`.
+- Pointage : `POST /api/schools/{slug}/scan` (validation serveur : élève,
+  cours actif, salle et anti-doublon).
+- Compteur : `GET /api/schools/{slug}/scan/dashboard` (effectif et présents
+  confirmés du cours).
+- Si aucun slug d'établissement valide n'est résolu, les appels opérationnels
+  échouent sans repli vers les anciennes routes globales.
 
 Aucune donnée simulée. La file hors ligne est persistée en **IndexedDB**
 (`vc-scanner`) ; un pointage hors ligne reste **EN ATTENTE** jusqu'à
