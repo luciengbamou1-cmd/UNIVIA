@@ -89,8 +89,8 @@ VC.api = (function () {
   const isOnline = () => navigator.onLine !== false;
 
   // ------------------------------------------------------------ HTTP base
-  // A school membership switches operational requests to school-scoped APIs.
-  // Legacy ADMIN/DEV accounts without a school membership keep the legacy path.
+  // Every operational request requires a validated school membership.
+  // Never fall back to a legacy unscoped endpoint when tenant context is absent.
   let tenantContextChecked = false;
   let tenantSlug = null;
 
@@ -125,9 +125,8 @@ VC.api = (function () {
       }
     }
 
-    return tenantSlug
-      ? "/api/schools/" + encodeURIComponent(tenantSlug) + tenantRoute + suffix
-      : url;
+    if (!tenantSlug) return null;
+    return "/api/schools/" + encodeURIComponent(tenantSlug) + tenantRoute + suffix;
   }
 
   async function apiFetch(url, options) {
