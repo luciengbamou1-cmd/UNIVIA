@@ -2,43 +2,30 @@ import styles from "./Features.module.css";
 
 const featureGroups = [
   {
-    category: "Pointage intelligent",
+    category: "Présences et pointage QR",
     features: [
-      { title: "Identification par QR", description: "Scan rapide et fiable des cartes élèves via caméra navigateur ou application native." },
-      { title: "Association cours actif", description: "Le serveur détermine automatiquement le cours en cours selon la classe de l'élève et l'horaire." },
-      { title: "Validation serveur", description: "Chaque pointage est validé côté serveur avec horodatage précis (fuseau Conakry)." },
-      { title: "Anti-doublon", description: "Protection contre les scans multiples d'une même carte pour un même cours." },
-      { title: "Confirmation explicite", description: "L'agent valide visuellement le résultat avant l'enregistrement définitif." },
+      { title: "Cartes QR", description: "Un identifiant QR associé à un dossier étudiant. Le QR facilite le pointage, mais ne remplace pas une vérification d’identité." },
+      { title: "Contexte du cours", description: "Le scanner utilise le contexte de l’établissement et les cours disponibles pour la classe." },
+      { title: "Validation côté serveur", description: "Le serveur vérifie le dossier, le contexte du cours et les doublons avant de confirmer une présence." },
+      { title: "État de synchronisation", description: "Un pointage qui n’a pas reçu de confirmation serveur reste en attente et ne doit pas être compté comme validé." },
     ],
   },
   {
-    category: "Suivi des présences",
+    category: "Suivi opérationnel",
     features: [
-      { title: "Consultation temps réel", description: "Vue immédiate des présents, non pointés et absents par classe, cours et date." },
-      { title: "Historique par élève", description: "Parcours complet de présence de chaque élève avec filtres date, classe, cours." },
-      { title: "Saisie manuelle", description: "Correction et ajout de présences selon les autorisations (motif obligatoire)." },
-      { title: "Exports CSV", description: "Téléchargement des listes de présence et d'absence avec filtres appliqués." },
-      { title: "Impression dédiée", description: "Mise en page optimisée pour l'impression des registres d'appel et absences." },
+      { title: "Gestion des dossiers", description: "Les espaces établissement proposent la consultation et certaines opérations sur les étudiants, les classes et les cours." },
+      { title: "Consultation des présences", description: "Les vues disponibles permettent de consulter des présences selon le périmètre et les autorisations du compte." },
+      { title: "Filtres et exports ciblés", description: "Des rapports de présence et exports CSV existent ; leurs filtres et périmètres doivent être vérifiés selon la version utilisée." },
+      { title: "Cartes imprimables", description: "Un espace dédié permet de préparer des cartes QR ; la migration de toutes les anciennes vues et les tests d’impression restent en cours." },
     ],
   },
   {
-    category: "Gestion académique & financière",
+    category: "Cadre du pilote",
     features: [
-      { title: "Élèves & cours", description: "Gestion complète des étudiants, classes (niveau, option, département), cours et enseignants." },
-      { title: "Frais de scolarité", description: "Attendus, réglés, soldes et statuts par élève avec filtres classe et statut (réglé/partiel/impayé)." },
-      { title: "Comptabilité", description: "Grand livre unifié (recettes frais + dépenses), solde, dépenses par catégorie, période." },
-      { title: "Règlements", description: "Enregistrement des paiements élèves avec détection de doublons (même élève + frais + montant + date)." },
-      { title: "Dépenses", description: "Saisie des dépenses de l'établissement avec catégories et export CSV du grand livre." },
-    ],
-  },
-  {
-    category: "Outils direction & cartes",
-    features: [
-      { title: "Indicateurs du jour", description: "Effectif, présents, scans, cours prévus — vue d'ensemble en un coup d'œil." },
-      { title: "Génération cartes QR", description: "Création et impression des cartes élèves par classe ou promotion (format PNG optimisé)." },
-      { title: "Absences imprimables", description: "Listes d'absences (cours terminés sans scan) prêtes à imprimer ou exporter." },
-      { title: "Filtres multiples", description: "Date, classe, cours, élève — tous combinables pour affiner les vues et exports." },
-      { title: "Rôles ADMIN/DEV", description: "Gestion des accès : administration standard et rôle développeur pour le jeu de test 24/7." },
+      { title: "Établissement et année académique", description: "Le socle versionné prend en charge les structures d’établissement et les référentiels académiques nécessaires au périmètre pilote." },
+      { title: "Accès par établissement", description: "Les nouveaux espaces établissement résolvent le membership côté serveur et séparent les rôles plateforme des rôles scolaires." },
+      { title: "Périmètre limité", description: "Le pilote vise les opérations essentielles ; il ne constitue pas un ERP universitaire complet ni une certification de conformité." },
+      { title: "Fonctions conditionnelles", description: "Les modules financiers et les migrations Production restent soumis à des validations métier, techniques et opérationnelles." },
     ],
   },
 ];
