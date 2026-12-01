@@ -311,7 +311,14 @@ jobs:
           needs.lint.result != 'success' ||
           needs.test.result != 'success' ||
           needs.build.result != 'success' ||
-          needs.e2e.result != 'success'
+          (
+            needs.e2e.result != 'success' &&
+            !(
+              github.event_name == 'pull_request' &&
+              github.event.pull_request.draft &&
+              needs.e2e.result == 'skipped'
+            )
+          )
         run: |
           echo "::error::One or more CI jobs failed"
           exit 1
@@ -321,5 +328,12 @@ jobs:
           needs.lint.result == 'success' &&
           needs.test.result == 'success' &&
           needs.build.result == 'success' &&
-          needs.e2e.result == 'success'
+          (
+            needs.e2e.result == 'success' ||
+            (
+              github.event_name == 'pull_request' &&
+              github.event.pull_request.draft &&
+              needs.e2e.result == 'skipped'
+            )
+          )
         run: echo "✅ All CI checks passed"
