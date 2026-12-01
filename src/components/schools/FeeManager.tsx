@@ -144,7 +144,7 @@ export default function FeeManager({ slug, classes }: { slug: string; classes: C
             </tbody>
           </table>
         </div>
-        <p className={styles.hint} style={{ marginTop: 10 }}>La modification et la suppression des grilles ne sont pas encore exposées dans l'interface.</p>
+        <p className={styles.hint} style={{ marginTop: 10 }}>La modification et la suppression des grilles ne sont pas encore exposées dans l&apos;interface.</p>
       </article>
     </section>
   );
