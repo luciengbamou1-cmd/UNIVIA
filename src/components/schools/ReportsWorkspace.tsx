@@ -117,7 +117,7 @@ export default function ReportsWorkspace({
           {canAcademic && overview.metrics ? (
             <section className={styles.panel}>
               <div className={styles.pagination}>
-                <div><h2 className={styles.panelTitle}>Synthèse académique</h2><p className={styles.hint}>Effectifs et ressources actifs de l'établissement.</p></div>
+                <div><h2 className={styles.panelTitle}>Synthèse académique</h2><p className={styles.hint}>Effectifs et ressources actifs de l&apos;établissement.</p></div>
                 <span className={styles.status}>Données réelles</span>
               </div>
               <div className={styles.editorGrid} style={{ marginTop: 14 }}>
@@ -139,7 +139,7 @@ export default function ReportsWorkspace({
                 <div><span className={styles.muted}>Dépenses</span><strong className={styles.planQuotaValue}>{money(overview.finance.expenses)}</strong></div>
                 <div><span className={styles.muted}>Règlements comptés</span><strong className={styles.planQuotaValue}>{new Intl.NumberFormat("fr-FR").format(overview.finance.paymentsCount)}</strong></div>
               </div>
-              <p className={styles.hint} style={{ marginTop: 12 }}>Le solde calculé n'est pas assimilé aux créances ou aux impayés.</p>
+              <p className={styles.hint} style={{ marginTop: 12 }}>Le solde calculé n&apos;est pas assimilé aux créances ou aux impayés.</p>
               <div style={{ marginTop: 12 }}>
                 <strong>Solde net calculé</strong>
                 <div className={styles.planQuotaValue}>{money(overview.finance.collected - overview.finance.expenses)}</div>
