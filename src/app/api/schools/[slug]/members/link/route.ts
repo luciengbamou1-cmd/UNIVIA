@@ -5,7 +5,7 @@ import { createSupabaseAdmin } from "@/lib/supabase-admin";
 import { applyRateLimit } from "@/lib/rate-limit";
 import { isValidEmailAddress } from "@/lib/validation";
 import { canAssignSchoolMemberRole, canManageSchoolMembers, classifySchoolMembershipConflict } from "@/lib/school-membership-policy";
-import { findAuthUserByEmail } from "@/lib/auth-user-lookup";
+import { findAuthUserByEmail, type AuthUserLookupRecord } from "@/lib/auth-user-lookup";
 
 type Context = { params: Promise<{ slug: string }> };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -75,7 +75,7 @@ export async function POST(request: NextRequest, context: Context) {
     }
 
     // 1. Trouver l'utilisateur Auth par email, en parcourant toutes les pages.
-    let user;
+    let user: AuthUserLookupRecord | null;
     try {
       user = await findAuthUserByEmail(email, async (page, perPage) => {
         const { data, error } = await admin.auth.admin.listUsers({ page, perPage });

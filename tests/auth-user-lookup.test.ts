@@ -75,3 +75,24 @@ test("Auth user lookup propagates page-fetch errors", async () => {
     /Auth admin unavailable/,
   );
 });
+
+test("Auth user lookup rejects an invalid page size", async () => {
+  await assert.rejects(
+    findAuthUserByEmail("person@example.com", async () => ({ users: [], nextPage: null }), 0),
+    /perPage must be a positive safe integer/,
+  );
+});
+
+test("Auth user lookup stops if the pagination cursor does not advance", async () => {
+  const calls: number[] = [];
+  const user = await findAuthUserByEmail("missing@example.com", async (page) => {
+    calls.push(page);
+    return {
+      users: [{ id: "user-1", email: "first@example.com" }],
+      nextPage: page,
+    };
+  }, 1);
+
+  assert.equal(user, null);
+  assert.deepEqual(calls, [1]);
+});
