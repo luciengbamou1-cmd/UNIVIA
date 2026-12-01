@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import styles from "@/components/dashboard/Management.module.css";
 
 type ClassItem = { id: string; nom: string };
 type Student = {
@@ -31,17 +32,6 @@ function errorLabel(code: string): string {
   return labels[code] ?? "Une erreur est survenue. Vérifie les informations et réessaie.";
 }
 
-const inputStyle: React.CSSProperties = {
-  width: "100%",
-  minHeight: 42,
-  padding: "9px 11px",
-  border: "1px solid #d5dee8",
-  borderRadius: 8,
-  background: "#fff",
-  color: "#172b45",
-  font: "inherit",
-};
-
 export default function StudentManager({ slug, classes }: { slug: string; classes: ClassItem[] }) {
   const [students, setStudents] = useState<Student[]>([]);
   const [nom, setNom] = useState("");
@@ -50,11 +40,24 @@ export default function StudentManager({ slug, classes }: { slug: string; classe
   const [email, setEmail] = useState("");
   const [telephone, setTelephone] = useState("");
   const [codeQr, setCodeQr] = useState("");
+  const [query, setQuery] = useState("");
+  const [classFilter, setClassFilter] = useState("all");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const className = new Map(classes.map((item) => [item.id, item.nom]));
+  const className = useMemo(() => new Map(classes.map((item) => [item.id, item.nom])), [classes]);
+  const filteredStudents = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase("fr");
+    return students.filter((student) => {
+      const fullName = [student.prenom, student.nom].filter(Boolean).join(" ").toLocaleLowerCase("fr");
+      const matchesQuery = !term || [fullName, student.code_qr, student.email ?? "", student.telephone ?? ""]
+        .some((value) => value.toLocaleLowerCase("fr").includes(term));
+      const matchesClass = classFilter === "all" || student.classe_id === classFilter;
+      return matchesQuery && matchesClass;
+    });
+  }, [students, query, classFilter]);
+
   const load = useCallback(async () => {
     setError("");
     try {
@@ -109,54 +112,104 @@ export default function StudentManager({ slug, classes }: { slug: string; classe
   }
 
   return (
-    <section style={{ marginTop: 28, padding: 22, border: "1px solid #dce4ed", background: "#fff", borderRadius: 14 }}>
-      <h2 style={{ margin: "0 0 6px", fontSize: 19 }}>Gestion des élèves</h2>
-      <p style={{ margin: "0 0 18px", color: "#718197", fontSize: 13 }}>Les fiches et matricules sont limités à cet établissement.</p>
-      <form onSubmit={createStudent} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12, alignItems: "end" }}>
-        <label style={{ display: "grid", gap: 6, color: "#526780", fontSize: 13, fontWeight: 600 }}>Nom *
-          <input required minLength={1} maxLength={100} style={inputStyle} value={nom} onChange={(event) => setNom(event.target.value)} />
-        </label>
-        <label style={{ display: "grid", gap: 6, color: "#526780", fontSize: 13, fontWeight: 600 }}>Prénom
-          <input maxLength={100} style={inputStyle} value={prenom} onChange={(event) => setPrenom(event.target.value)} />
-        </label>
-        <label style={{ display: "grid", gap: 6, color: "#526780", fontSize: 13, fontWeight: 600 }}>Classe *
-          <select required style={inputStyle} value={classeId} onChange={(event) => setClasseId(event.target.value)}>
-            <option value="">Choisir une classe</option>
-            {classes.map((item) => <option key={item.id} value={item.id}>{item.nom}</option>)}
-          </select>
-        </label>
-        <label style={{ display: "grid", gap: 6, color: "#526780", fontSize: 13, fontWeight: 600 }}>Matricule QR (facultatif)
-          <input maxLength={64} style={inputStyle} value={codeQr} onChange={(event) => setCodeQr(event.target.value)} placeholder="Généré automatiquement" />
-        </label>
-        <label style={{ display: "grid", gap: 6, color: "#526780", fontSize: 13, fontWeight: 600 }}>E-mail (facultatif)
-          <input type="email" style={inputStyle} value={email} onChange={(event) => setEmail(event.target.value)} />
-        </label>
-        <label style={{ display: "grid", gap: 6, color: "#526780", fontSize: 13, fontWeight: 600 }}>Téléphone (facultatif)
-          <input maxLength={32} style={inputStyle} value={telephone} onChange={(event) => setTelephone(event.target.value)} />
-        </label>
-        <button type="submit" disabled={busy || !classeId} style={{ minHeight: 42, padding: "0 15px", border: 0, borderRadius: 8, background: "#173f70", color: "#fff", fontWeight: 650, cursor: "pointer" }}>{busy ? "Création…" : "Ajouter l'élève"}</button>
-      </form>
-      {error ? <p role="alert" style={{ color: "#9c3f32", fontSize: 13 }}>{error}</p> : null}
-      {notice ? <p role="status" style={{ color: "#24634b", fontSize: 13 }}>{notice}</p> : null}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginTop: 24, marginBottom: 8 }}>
-        <strong style={{ fontSize: 14 }}>{students.length} fiche(s) chargée(s)</strong>
-        <button type="button" onClick={() => void load()} style={{ border: "1px solid #dce4ed", background: "#fff", borderRadius: 8, padding: "8px 12px", color: "#173f70", cursor: "pointer" }}>Actualiser</button>
+    <section className={styles.manager} aria-label="Gestion des étudiants">
+      <div className={styles.panel}>
+        <div className={styles.pagination}>
+          <div>
+            <h2 className={styles.panelTitle}>Ajouter un étudiant</h2>
+            <p className={styles.hint}>Les fiches et matricules sont limités à cet établissement.</p>
+          </div>
+          <span className={styles.muted}>Nouveau dossier</span>
+        </div>
+        <form onSubmit={createStudent} className={styles.manager} style={{ marginTop: 16 }}>
+          <div className={styles.formGrid}>
+            <label className={styles.field}>Nom *
+              <input className={styles.input} required minLength={1} maxLength={100} value={nom} onChange={(event) => setNom(event.target.value)} />
+            </label>
+            <label className={styles.field}>Prénom
+              <input className={styles.input} maxLength={100} value={prenom} onChange={(event) => setPrenom(event.target.value)} />
+            </label>
+            <label className={styles.field}>Classe *
+              <select className={styles.select} required value={classeId} onChange={(event) => setClasseId(event.target.value)}>
+                <option value="">Choisir une classe</option>
+                {classes.map((item) => <option key={item.id} value={item.id}>{item.nom}</option>)}
+              </select>
+            </label>
+            <label className={styles.field}>Matricule QR (facultatif)
+              <input className={styles.input} maxLength={64} value={codeQr} onChange={(event) => setCodeQr(event.target.value)} placeholder="Généré automatiquement" />
+            </label>
+            <label className={styles.field}>E-mail (facultatif)
+              <input className={styles.input} type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+            </label>
+            <label className={styles.field}>Téléphone (facultatif)
+              <input className={styles.input} maxLength={32} value={telephone} onChange={(event) => setTelephone(event.target.value)} />
+            </label>
+          </div>
+          <div className={styles.actions}>
+            <button className={styles.button} type="submit" disabled={busy || !classeId}>
+              {busy ? "Création…" : "Ajouter l'étudiant"}
+            </button>
+          </div>
+        </form>
+        {error ? <p className={styles.error} role="alert">{error}</p> : null}
+        {notice ? <p className={styles.success} role="status">{notice}</p> : null}
       </div>
-      <div style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-          <thead><tr>{["Élève","Classe","Matricule QR","Contact"].map((label) => <th key={label} style={{ textAlign: "left", padding: 10, borderBottom: "1px solid #dce4ed", color: "#526780" }}>{label}</th>)}</tr></thead>
-          <tbody>
-            {students.map((student) => <tr key={student.id}>
-              <td style={{ padding: 10, borderBottom: "1px solid #edf1f5" }}>{student.prenom ? `${student.prenom} ${student.nom}` : student.nom}</td>
-              <td style={{ padding: 10, borderBottom: "1px solid #edf1f5" }}>{className.get(student.classe_id) ?? "—"}</td>
-              <td style={{ padding: 10, borderBottom: "1px solid #edf1f5" }}>{student.code_qr}</td>
-              <td style={{ padding: 10, borderBottom: "1px solid #edf1f5" }}>{student.telephone ?? student.email ?? "—"}</td>
-            </tr>)}
-            {!students.length ? <tr><td colSpan={4} style={{ padding: 14, color: "#718197" }}>Aucune fiche élève pour cet établissement.</td></tr> : null}
-          </tbody>
-        </table>
+
+      <div className={styles.manager}>
+        <div className={styles.pagination}>
+          <div>
+            <h2 className={styles.panelTitle}>Liste des étudiants</h2>
+            <p className={styles.hint}>{students.length} fiche(s) chargée(s), jusqu'à 100 dossiers actifs.</p>
+          </div>
+          <button className={styles.buttonSecondary} type="button" onClick={() => void load()}>Actualiser</button>
+        </div>
+
+        <div className={styles.toolbar}>
+          <label className={styles.field}>
+            Rechercher
+            <input className={styles.input} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nom, matricule, e-mail ou téléphone" />
+          </label>
+          <label className={styles.field}>
+            Classe
+            <select className={styles.select} value={classFilter} onChange={(event) => setClassFilter(event.target.value)}>
+              <option value="all">Toutes les classes</option>
+              {classes.map((item) => <option key={item.id} value={item.id}>{item.nom}</option>)}
+            </select>
+          </label>
+          <span className={styles.muted}>{filteredStudents.length} résultat(s)</span>
+        </div>
+
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <thead>
+              <tr><th>Étudiant</th><th>Classe</th><th>Matricule QR</th><th>Contact</th></tr>
+            </thead>
+            <tbody>
+              {filteredStudents.map((student) => {
+                const fullName = [student.prenom, student.nom].filter(Boolean).join(" ");
+                const initials = [student.prenom?.[0], student.nom[0]].filter(Boolean).join("").toUpperCase();
+                return (
+                  <tr key={student.id}>
+                    <td>
+                      <div className={styles.studentIdentity}>
+                        <span className={styles.studentInitials}>{initials}</span>
+                        <span><strong className={styles.name}>{fullName}</strong></span>
+                      </div>
+                    </td>
+                    <td>{className.get(student.classe_id) ?? "—"}</td>
+                    <td><span className={styles.muted}>{student.code_qr}</span></td>
+                    <td>{student.telephone ?? student.email ?? "—"}</td>
+                  </tr>
+                );
+              })}
+              {!filteredStudents.length ? (
+                <tr><td colSpan={4} className={styles.empty}>Aucun étudiant ne correspond à cette sélection.</td></tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+        <p className={styles.hint}>La recherche et le filtre s'appliquent aux 100 premières fiches chargées. La modification et l'archivage ne sont pas encore exposés dans cette interface.</p>
       </div>
-      <p style={{ color: "#77869a", fontSize: 12 }}>Affichage limité aux 100 premières fiches actives. La modification et l&apos;archivage sont encore à migrer.</p>
     </section>
   );
 }
