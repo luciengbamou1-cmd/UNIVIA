@@ -65,7 +65,7 @@ export function getSchoolNavigationSections(
   for (const item of items) {
     const section = item.href.endsWith("/dashboard")
       ? "Pilotage"
-      : item.href.endsWith("/students") || item.href.endsWith("/classes")
+      : item.href.endsWith("/students") || item.href.endsWith("/classes") || item.href.endsWith("/admissions")
         ? "Académique"
         : item.href.endsWith("/attendance") || item.href.endsWith("/qr-cards") || item.href.endsWith("/school-life")
           ? "Vie universitaire"
