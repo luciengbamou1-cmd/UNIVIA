@@ -4,22 +4,10 @@ import { resolveSchoolAccess } from "@/lib/school-access";
 import { createSupabaseAdmin } from "@/lib/supabase-admin";
 import { applyRateLimit } from "@/lib/rate-limit";
 import { isValidEmailAddress } from "@/lib/validation";
+import { canAssignSchoolMemberRole, canManageSchoolMembers, classifySchoolMembershipConflict } from "@/lib/school-membership-policy";
 
 type Context = { params: Promise<{ slug: string }> };
-type MemberRole = "director" | "admin" | "accountant" | "registrar" | "teacher";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function canManage(role: string): boolean {
-  return role === "dev" || role === "director" || role === "admin";
-}
-
-function canAssign(actorRole: string, targetRole: unknown): targetRole is MemberRole {
-  if (!["director", "admin", "accountant", "registrar", "teacher"].includes(String(targetRole))) return false;
-  if (actorRole === "dev") return true;
-  if (actorRole === "director") return targetRole !== "director";
-  if (actorRole === "admin") return ["accountant", "registrar", "teacher"].includes(String(targetRole));
-  return false;
-}
 
 async function authorize(request: NextRequest, slug: string) {
   const access = await resolveSchoolAccess(
@@ -28,7 +16,7 @@ async function authorize(request: NextRequest, slug: string) {
     request.cookies.get(REFRESH_COOKIE)?.value
   );
   if (!access.ok) return { response: NextResponse.json({ error: access.error }, { status: access.status }) };
-  if (!canManage(access.access.role)) {
+  if (!canManageSchoolMembers(access.access.role)) {
     return { response: NextResponse.json({ error: "permission_gestion_equipe_requise" }, { status: 403 }) };
   }
   return { access: access.access };
@@ -64,7 +52,7 @@ export async function POST(request: NextRequest, context: Context) {
   const role = body.role;
   const teacherId = typeof body.teacher_id === "string" && body.teacher_id ? body.teacher_id : null;
 
-  if (!isValidEmailAddress(email) || !canAssign(guard.access.role, role) ||
+  if (!isValidEmailAddress(email) || !canAssignSchoolMemberRole(guard.access.role, role) ||
       (teacherId && !UUID.test(teacherId)) ||
       (role === "teacher" && !teacherId) || (role !== "teacher" && teacherId)) {
     return NextResponse.json({ error: "champs_invalides" }, { status: 400 });
@@ -96,44 +84,26 @@ export async function POST(request: NextRequest, context: Context) {
 
     const userId = user.id;
 
-    // 2. Vérifier que le compte n'est pas déjà rattaché à CET établissement
-    const { data: existingMembership, error: membershipCheckError } = await admin.from("school_memberships")
-      .select("id,role,status")
-      .eq("school_id", schoolId)
-      .eq("user_id", userId)
-      .maybeSingle();
+    // One lookup checks both duplicate assignment and a different-school
+    // membership. The UNIQUE(user_id) constraint remains the race-safe guard.
+    const { data: memberships, error: membershipCheckError } = await admin.from("school_memberships")
+      .select("school_id,role,status,teacher_id")
+      .eq("user_id", userId);
 
     if (membershipCheckError) return NextResponse.json({ error: "verification_impossible" }, { status: 500 });
-    if (existingMembership) {
+
+    const conflict = classifySchoolMembershipConflict(memberships ?? [], schoolId);
+    if (conflict.kind === "same_school") {
       return NextResponse.json({
         error: "compte_deja_rattache_cet_etablissement",
-        existing_role: existingMembership.role,
-        existing_status: existingMembership.status,
+        existing_role: conflict.membership.role,
+        existing_status: conflict.membership.status,
       }, { status: 409 });
     }
-
-    // 3. Vérifier l'unicité single : le compte est-il déjà rattaché à UN AUTRE établissement ?
-    const { data: otherMemberships, error: otherCheckError } = await admin.from("school_memberships")
-      .select("id,school_id,role,status")
-      .eq("user_id", userId)
-      .neq("school_id", schoolId);
-
-    if (otherCheckError) return NextResponse.json({ error: "verification_impossible" }, { status: 500 });
-    if (otherMemberships && otherMemberships.length > 0) {
-      // Conflit single : le compte appartient déjà à un autre établissement
-      const otherSchoolIds = [...new Set(otherMemberships.map(m => m.school_id))];
-      let otherSchoolNames = "";
-      if (otherSchoolIds.length > 0) {
-        const { data: schools } = await admin.from("schools")
-          .select("id,name")
-          .in("id", otherSchoolIds);
-        otherSchoolNames = schools?.map(s => s.name).join(", ") ?? "";
-      }
+    if (conflict.kind === "other_school") {
       return NextResponse.json({
         error: "conflit_single_identity",
         message: "Ce compte est déjà rattaché à un autre établissement",
-        other_schools: otherSchoolNames,
-        other_roles: otherMemberships.map(m => m.role),
       }, { status: 409 });
     }
 
@@ -143,18 +113,6 @@ export async function POST(request: NextRequest, context: Context) {
         error: "email_non_confirme",
         message: "Le compte doit avoir un email confirmé avant rattachement"
       }, { status: 400 });
-    }
-
-    // 5. Vérifier l'enseignant si rôle teacher
-    if (teacherId) {
-      const { data: teacher, error } = await admin.from("teachers")
-        .select("id")
-        .eq("id", teacherId)
-        .eq("school_id", schoolId)
-        .eq("is_demo", guard.access.school.is_demo)
-        .is("archived_at", null)
-        .maybeSingle();
-      if (error || !teacher) return NextResponse.json({ error: "enseignant_invalide" }, { status: 400 });
     }
 
     // 6. Créer le membership
