@@ -1,6 +1,6 @@
 
 import { NextResponse, type NextRequest } from "next/server";
-import { REFRESH_COOKIE, SESSION_COOKIE, setSessionCookies } from "@/lib/auth";
+import { REFRESH_COOKIE, SESSION_COOKIE, clearSessionCookies, setSessionCookies } from "@/lib/auth";
 import { resolveSignedInAccount, accountHome } from "@/lib/account-access";
 
 /** Page protection and refresh-token rotation. API handlers keep their own authorization checks. */
@@ -93,7 +93,7 @@ function redirectToLogin(request: NextRequest) {
   url.pathname = "/login";
   url.search = "?next=" + encodeURIComponent(request.nextUrl.pathname);
   const response = NextResponse.redirect(url);
-  response.cookies.delete(SESSION_COOKIE);
+  clearSessionCookies(response);
   return response;
 }
 
