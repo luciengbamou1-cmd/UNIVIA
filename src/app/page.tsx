@@ -9,13 +9,24 @@ export const metadata: Metadata = {
   title: "UNIVIA — Suivi des présences et opérations académiques",
   description:
     "UNIVIA accompagne les établissements d’enseignement dans l’organisation des dossiers étudiants, du pointage QR et du suivi des présences. Périmètre pilote ciblé en Guinée.",
+  alternates: {
+    canonical: "/",
+  },
   robots: { index: true, follow: true },
   openGraph: {
     title: "UNIVIA — Suivi des présences et opérations académiques",
     description:
       "Pointage QR, gestion des dossiers étudiants et consultation des présences pour les établissements d’enseignement.",
+    url: "/",
+    siteName: "UNIVIA",
     type: "website",
     locale: "fr_GN",
+  },
+  twitter: {
+    card: "summary",
+    title: "UNIVIA — Suivi des présences et opérations académiques",
+    description:
+      "Pointage QR, gestion des dossiers étudiants et consultation des présences pour les établissements d’enseignement.",
   },
 };
 
