@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerSupabase } from "@/lib/auth";
-import { candidateJson, resolveCandidateSession } from "@/lib/candidate-auth";
 import { applyRateLimit } from "@/lib/rate-limit";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -10,11 +9,27 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
  * Liste les notifications du candidat connecté.
  */
 export async function GET(request: NextRequest) {
-  const auth = await resolveCandidateSession(request);
-  if (!auth.ok) return NextResponse.json({ error: "session_invalide" }, { status: 401 });
-  const { user, accessToken } = auth;
-const rl = applyRateLimit(request, { max: 60, windowMs: 60_000, keyPrefix: "candidate:notifications" });
-  if (!rl.allowed) return candidateJson(auth, { error: "trop_de_requetes" }, { status: 429 });
+  let accessToken = request.cookies.get("sb-candidate-access-token")?.value;
+  const refreshToken = request.cookies.get("sb-candidate-refresh-token")?.value;
+
+  const supabase = createServerSupabase(accessToken);
+  let user = null;
+  if (accessToken) {
+    const { data: { user: u }, error } = await supabase.auth.getUser(accessToken);
+    if (!error && u) user = u;
+  }
+  if (!user && refreshToken) {
+    const { data: refreshed, error } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
+    if (!error && refreshed.session) {
+      accessToken = refreshed.session.access_token;
+      user = refreshed.session.user;
+    }
+  }
+
+  if (!user) return NextResponse.json({ error: "session_invalide" }, { status: 401 });
+
+  const rl = applyRateLimit(request, { max: 60, windowMs: 60_000, keyPrefix: "candidate:notifications" });
+  if (!rl.allowed) return NextResponse.json({ error: "trop_de_requetes" }, { status: 429 });
 
   const params = request.nextUrl.searchParams;
   const unreadOnly = params.get("unread") === "true";
@@ -32,9 +47,9 @@ const rl = applyRateLimit(request, { max: 60, windowMs: 60_000, keyPrefix: "cand
   query = query.range((page - 1) * perPage, page * perPage - 1);
 
   const { data, error, count } = await query;
-  if (error) return candidateJson(auth, { error: "erreur_base" }, { status: 500 });
+  if (error) return NextResponse.json({ error: "erreur_base" }, { status: 500 });
 
-  return candidateJson(auth, { notifications: data ?? [], page, perPage, total: count ?? 0 });
+  return NextResponse.json({ notifications: data ?? [], page, perPage, total: count ?? 0 });
 }
 
 /**
@@ -42,18 +57,34 @@ const rl = applyRateLimit(request, { max: 60, windowMs: 60_000, keyPrefix: "cand
  * Marque une ou plusieurs notifications comme lues.
  */
 export async function PATCH(request: NextRequest) {
-  const auth = await resolveCandidateSession(request);
-  if (!auth.ok) return NextResponse.json({ error: "session_invalide" }, { status: 401 });
-  const { user, accessToken } = auth;
-const rl = applyRateLimit(request, { max: 20, windowMs: 60_000, keyPrefix: "candidate:notifications:read" });
-  if (!rl.allowed) return candidateJson(auth, { error: "trop_de_requetes" }, { status: 429 });
+  let accessToken = request.cookies.get("sb-candidate-access-token")?.value;
+  const refreshToken = request.cookies.get("sb-candidate-refresh-token")?.value;
+
+  const supabase = createServerSupabase(accessToken);
+  let user = null;
+  if (accessToken) {
+    const { data: { user: u }, error } = await supabase.auth.getUser(accessToken);
+    if (!error && u) user = u;
+  }
+  if (!user && refreshToken) {
+    const { data: refreshed, error } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
+    if (!error && refreshed.session) {
+      accessToken = refreshed.session.access_token;
+      user = refreshed.session.user;
+    }
+  }
+
+  if (!user) return NextResponse.json({ error: "session_invalide" }, { status: 401 });
+
+  const rl = applyRateLimit(request, { max: 20, windowMs: 60_000, keyPrefix: "candidate:notifications:read" });
+  if (!rl.allowed) return NextResponse.json({ error: "trop_de_requetes" }, { status: 429 });
 
   let payload: unknown;
   try { payload = await request.json(); } catch {
-    return candidateJson(auth, { error: "corps_invalide" }, { status: 400 });
+    return NextResponse.json({ error: "corps_invalide" }, { status: 400 });
   }
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    return candidateJson(auth, { error: "corps_invalide" }, { status: 400 });
+    return NextResponse.json({ error: "corps_invalide" }, { status: 400 });
   }
 
   const body = payload as Record<string, unknown>;
@@ -61,7 +92,7 @@ const rl = applyRateLimit(request, { max: 20, windowMs: 60_000, keyPrefix: "cand
   const markAllAsRead = body.mark_all_as_read === true;
 
   if (!markAllAsRead && (!Array.isArray(notificationIds) || notificationIds.length === 0)) {
-    return candidateJson(auth, { error: "champs_invalides" }, { status: 400 });
+    return NextResponse.json({ error: "champs_invalides" }, { status: 400 });
   }
 
   const supabaseAdmin = createServerSupabase(accessToken);
@@ -74,13 +105,13 @@ const rl = applyRateLimit(request, { max: 20, windowMs: 60_000, keyPrefix: "cand
   if (!markAllAsRead) {
     const validIds = notificationIds.filter((id: string) => UUID.test(id));
     if (validIds.length === 0) {
-      return candidateJson(auth, { error: "identifiants_invalides" }, { status: 400 });
+      return NextResponse.json({ error: "identifiants_invalides" }, { status: 400 });
     }
     query = query.in("id", validIds);
   }
 
   const { error } = await query;
-  if (error) return candidateJson(auth, { error: "mise_a_jour_impossible" }, { status: 500 });
+  if (error) return NextResponse.json({ error: "mise_a_jour_impossible" }, { status: 500 });
 
-  return candidateJson(auth, { ok: true });
+  return NextResponse.json({ ok: true });
 }
