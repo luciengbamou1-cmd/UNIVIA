@@ -34,7 +34,10 @@ function estFileItem(value: unknown): value is FileItem {
     typeof item.at === "string" &&
     (item.etat === "en_attente" || item.etat === "confirme" || item.etat === "rejete" || item.etat === "quarantaine") &&
     (item.origin === undefined ||
-      (typeof item.origin.userId === "string" && typeof item.origin.schoolSlug === "string")) &&
+      (typeof item.origin === "object" &&
+        item.origin !== null &&
+        typeof item.origin.userId === "string" &&
+        typeof item.origin.schoolSlug === "string")) &&
     typeof item.essais === "number"
   );
 }
