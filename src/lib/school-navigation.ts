@@ -20,6 +20,7 @@ export function getSchoolNavigation(slug: string, role: SchoolRole): SchoolNavig
     ...(canManageAcademics ? [
       { href: `/${slug}/students`, label: "Élèves" },
       { href: `/${slug}/classes`, label: "Classes & cours" },
+      { href: `/${slug}/admissions`, label: "Admissions" },
       { href: `/${slug}/attendance`, label: "Présences" },
       { href: `/${slug}/qr-cards`, label: "Cartes QR" },
     ] : []),
