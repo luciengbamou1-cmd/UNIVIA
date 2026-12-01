@@ -57,7 +57,7 @@ Aucune donnée fictive, compte de test ou ligne de vérification ne doit être c
 
 ## Espace plateforme
 
-Les écrans plateforme donnent accès aux métadonnées des établissements, aux comptes plateforme et aux journaux explicitement autorisés. Ils ne doivent pas proposer de lien direct vers `/<slug>/dashboard`. Le travail métier est effectué depuis un compte actif rattaché à l'établissement.
+Les écrans plateforme donnent accès aux métadonnées des établissements, aux comptes plateforme et aux journaux explicitement autorisés. Le journal plateforme ne lit que les événements sans `school_id` et ne renvoie que l'identité d'acteur, le rôle, l'action, l'entité et l'horodatage. Les instantanés `old_data`/`new_data`, motifs et métadonnées réseau ne sont pas exposés par cette vue. Les événements d'établissement ne sont pas consultables via cette route tant qu'un accès support explicitement autorisé et borné n'est pas livré. Ils ne doivent pas proposer de lien direct vers `/<slug>/dashboard`. Le travail métier est effectué depuis un compte actif rattaché à l'établissement.
 
 Les endpoints `/api/admin/users`, `/api/admin/users/[id]`, `/api/admin/users/[id]/reset`, `/api/admin/audit` et `/api/admin/system` utilisent le garde `requirePlatformDev`. Les routes `/api/platform/*` restent réservées à l'identité plateforme.
 

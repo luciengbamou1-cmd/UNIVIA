@@ -1,15 +1,14 @@
 /**
- * Multi-tenant E2E Isolation Tests (Issue #224)
- *
- * Validates strict tenant isolation between two establishments with all roles.
- * All fixtures are synthetic; no real student data.
+ * Unit tests for tenant authorization helpers and synthetic fixtures.
+ * This suite does not exercise database RLS or end-to-end routes.
  */
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import { isSchoolRole, resolveTenantRole, roleCanAccess } from "../src/lib/school-permissions.ts";
 
 /**
- * Synthetic school fixtures for E2E isolation testing.
+ * Synthetic school fixtures for deterministic tenant tests.
  */
 interface SchoolFixture {
   id: string;
@@ -58,7 +57,7 @@ function deterministicUUID(seed: string, context: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(12, 15)}-8${hex.slice(15, 18)}-${hex.slice(18, 30)}`;
 }
 
-const SEED = "univia-e2e-isolation-2026";
+const SEED = "univia-tenant-fixtures-2026";
 
 function generateTestContext(): TestContext {
   const schoolA: SchoolFixture = {
@@ -98,7 +97,7 @@ function generateTestContext(): TestContext {
   };
 }
 
-test("E2E: Two schools have completely isolated UUID namespaces", () => {
+test("synthetic schools and users use distinct identifiers", () => {
   const ctx = generateTestContext();
 
   assert.notEqual(ctx.schoolA.id, ctx.schoolB.id);
@@ -113,7 +112,7 @@ test("E2E: Two schools have completely isolated UUID namespaces", () => {
   assert.ok(!allUserIds.includes(ctx.devUser.userId));
 });
 
-test("E2E: Each school has exactly one user per role", () => {
+test("synthetic schools contain one fixture user per school role", () => {
   const ctx = generateTestContext();
 
   const roles = ["director", "admin", "accountant", "registrar", "teacher"] as const;
@@ -129,7 +128,7 @@ test("E2E: Each school has exactly one user per role", () => {
   }
 });
 
-test("E2E: Cross-school role references are impossible by design", () => {
+test("synthetic role fixtures point only to their own school", () => {
   const ctx = generateTestContext();
 
   // Verify no role from school A references school B
@@ -144,149 +143,16 @@ test("E2E: Cross-school role references are impossible by design", () => {
   }
 });
 
-test("E2E: Dev role has no school affiliation", () => {
+test("platform DEV is not a school role and cannot resolve a school membership", () => {
   const ctx = generateTestContext();
 
-  // Dev user should not have a school_id
   assert.ok(ctx.devUser.userId);
-  // In actual implementation, resolveSignedInAccount for dev returns school: null
-  // This test validates the fixture design
+  assert.equal(isSchoolRole("dev"), false);
+  assert.equal(resolveTenantRole("dev", null, ctx.schoolA.slug), null);
+  assert.equal(resolveTenantRole("dev", ctx.schoolA.slug, ctx.schoolA.slug), null);
 });
 
-/**
- * API authorization matrix tests
- * These test the expected authorization behavior for each role/capability
- */
-const CAPABILITIES = {
-  platform: ["dev"],
-  school_read: ["dev", "director", "admin", "accountant", "registrar", "teacher"],
-  academic_write: ["dev", "director", "admin", "registrar"],
-  finance_read: ["dev", "director", "admin", "accountant"],
-  finance_write: ["dev", "director", "admin", "accountant"],
-  teacher_workspace: ["dev", "teacher"],
-};
-
-test("E2E: Authorization matrix - platform capability (DEV only)", () => {
-  const allowed = CAPABILITIES.platform;
-  assert.ok(allowed.includes("dev"));
-  assert.ok(!allowed.includes("director"));
-  assert.ok(!allowed.includes("admin"));
-  assert.ok(!allowed.includes("accountant"));
-  assert.ok(!allowed.includes("registrar"));
-  assert.ok(!allowed.includes("teacher"));
-});
-
-test("E2E: Authorization matrix - school_read (all roles)", () => {
-  const allowed = CAPABILITIES.school_read;
-  for (const role of ["dev", "director", "admin", "accountant", "registrar", "teacher"]) {
-    assert.ok(allowed.includes(role), `${role} should have school_read`);
-  }
-});
-
-test("E2E: Authorization matrix - academic_write (dev, director, admin, registrar)", () => {
-  const allowed = CAPABILITIES.academic_write;
-  assert.ok(allowed.includes("dev"));
-  assert.ok(allowed.includes("director"));
-  assert.ok(allowed.includes("admin"));
-  assert.ok(allowed.includes("registrar"));
-  assert.ok(!allowed.includes("accountant"));
-  assert.ok(!allowed.includes("teacher"));
-});
-
-test("E2E: Authorization matrix - finance_read (dev, director, admin, accountant)", () => {
-  const allowed = CAPABILITIES.finance_read;
-  assert.ok(allowed.includes("dev"));
-  assert.ok(allowed.includes("director"));
-  assert.ok(allowed.includes("admin"));
-  assert.ok(allowed.includes("accountant"));
-  assert.ok(!allowed.includes("registrar"));
-  assert.ok(!allowed.includes("teacher"));
-});
-
-test("E2E: Authorization matrix - finance_write (dev, director, admin, accountant)", () => {
-  const allowed = CAPABILITIES.finance_write;
-  assert.ok(allowed.includes("dev"));
-  assert.ok(allowed.includes("director"));
-  assert.ok(allowed.includes("admin"));
-  assert.ok(allowed.includes("accountant"));
-  assert.ok(!allowed.includes("registrar"));
-  assert.ok(!allowed.includes("teacher"));
-});
-
-test("E2E: Authorization matrix - teacher_workspace (dev, teacher only)", () => {
-  const allowed = CAPABILITIES.teacher_workspace;
-  assert.ok(allowed.includes("dev"));
-  assert.ok(allowed.includes("teacher"));
-  assert.ok(!allowed.includes("director"));
-  assert.ok(!allowed.includes("admin"));
-  assert.ok(!allowed.includes("accountant"));
-  assert.ok(!allowed.includes("registrar"));
-});
-
-/**
- * RLS policy expectation tests
- * These document the expected RLS behavior for multi-tenant isolation
- */
-test("E2E: RLS expectation - school-scoped tables use school_id equality", () => {
-  // school_memberships, classes, students, courses, attendance, fees, payments, expenses,
-  // teachers, teacher_activities, teacher_payrolls, audit_logs
-  // All should have policies: school_id = current_school_id()
-  // Verified by reviewing migration 20261129003920 (school_roles_storage.sql)
-  assert.ok(true, "RLS policies use private.current_school_id() for tenant isolation");
-});
-
-test("E2E: RLS expectation - DEV bypasses school isolation via is_platform_admin()", () => {
-  // DEV role should see all schools' data for support/debugging
-  // Policies use: private.is_platform_admin() OR school_id = current_school_id()
-  assert.ok(true, "DEV bypass documented in policies");
-});
-
-test("E2E: RLS expectation - composite foreign keys prevent cross-school references", () => {
-  // Migration 20261129003915 creates composite FKs:
-  // classes(school_id, id), students(school_id, id), courses(school_id, id), etc.
-  // foreign keys reference (school_id, id) not just (id)
-  assert.ok(true, "Composite FKs prevent cross-school references");
-});
-
-test("E2E: RLS expectation - unique constraints scoped to school", () => {
-  // Migration 20261129003915 creates unique indexes:
-  // classes(school_id, nom), faculties(school_id, name), programs(school_id, code), etc.
-  // Values unique within school, not globally
-  assert.ok(true, "Unique constraints are school-scoped");
-});
-
-/**
- * API endpoint authorization tests
- * Verify tenant-scoped API endpoints enforce school membership
- */
-test("E2E: API - /api/schools/[slug]/* endpoints require resolveSchoolAccess", () => {
-  // All tenant-scoped endpoints must:
-  // 1. Call resolveSchoolAccess(token, slug)
-  // 2. Check ok === true
-  // 3. Verify roleCanAccess(access.role, capability)
-  // 4. Use access.supabase (school-scoped client)
-  // 5. Use access.school.id in queries
-  assert.ok(true, "API pattern documented in multi-school migrations");
-});
-
-test("E2E: API - Non-dev users cannot access other school's endpoints", () => {
-  // If user has membership in school A, accessing /api/schools/school-b/...
-  // should return 403 "acces_etablissement_refuse"
-  assert.ok(true, "Cross-school access denied by resolveSchoolAccess");
-});
-
-test("E2E: API - Role-specific capabilities enforced per endpoint", () => {
-  // finance endpoints: finance_read / finance_write
-  // academic endpoints: academic_write / school_read
-  // teacher endpoints: teacher_workspace
-  // Verified by roleCanAccess in school-permissions.ts
-  assert.ok(true, "Capability matrix enforced");
-});
-
-/**
- * Test data generation requirements for CI
- */
-test("E2E: Synthetic fixtures generation is deterministic", () => {
+test("synthetic fixture generation is deterministic", () => {
   const ctx1 = generateTestContext();
   const ctx2 = generateTestContext();
 
@@ -295,7 +161,7 @@ test("E2E: Synthetic fixtures generation is deterministic", () => {
   assert.equal(ctx1.rolesA.map(r => r.userId).join(","), ctx2.rolesA.map(r => r.userId).join(","));
 });
 
-test("E2E: Fixtures contain no real personal data", () => {
+test("synthetic fixtures contain no real personal identifiers", () => {
   const ctx = generateTestContext();
 
   // All names are institutional, not personal
@@ -308,52 +174,24 @@ test("E2E: Fixtures contain no real personal data", () => {
   }
 });
 
-/**
- * Verify existing test infrastructure covers E2E requirements
- */
-test("E2E: Existing unit tests cover tenant isolation logic", () => {
-  // tests/tenant-scan.test.ts validates:
-  // - resolveSchoolAccess called in scan endpoints
-  // - school_id used in queries
-  // - role authorization (dev, director, admin, registrar, teacher)
-  // - PWA scanner uses /api/schools/[slug]/* endpoints
-  assert.ok(true, "Existing tests validate tenant isolation patterns");
+test("tenant helper accepts only an active role for its matching school", () => {
+  const ctx = generateTestContext();
+
+  for (const role of ctx.rolesA) {
+    assert.equal(resolveTenantRole(role.role, ctx.schoolA.slug, ctx.schoolA.slug), role.role);
+    assert.equal(resolveTenantRole(role.role, ctx.schoolA.slug, ctx.schoolB.slug), null);
+  }
+  for (const role of ctx.rolesB) {
+    assert.equal(resolveTenantRole(role.role, ctx.schoolB.slug, ctx.schoolB.slug), role.role);
+    assert.equal(resolveTenantRole(role.role, ctx.schoolB.slug, ctx.schoolA.slug), null);
+  }
 });
 
-test("E2E: Existing unit tests cover school permissions matrix", () => {
-  // tests/school-permissions.test.ts validates:
-  // - dev has platform + all tenant capabilities
-  // - director/admin have academic_write + finance_write
-  // - accountant has finance_read/finance_write only
-  // - registrar has academic_write only
-  // - teacher has teacher_workspace only
-  assert.ok(true, "Permission matrix fully tested");
+test("real role capabilities keep school roles separate from platform DEV", () => {
+  assert.equal(roleCanAccess("director", "school_read"), true);
+  assert.equal(roleCanAccess("accountant", "finance_read"), true);
+  assert.equal(roleCanAccess("registrar", "academic_write"), true);
+  assert.equal(roleCanAccess("teacher", "teacher_workspace"), true);
+  assert.equal(isSchoolRole("dev"), false);
+  assert.equal(resolveTenantRole("dev", null, "universite-alpha"), null);
 });
-
-test("E2E: Existing unit tests cover dashboard navigation per role", () => {
-  // tests/school-navigation.test.ts validates:
-  // - Distinct routes per role (not anchors on one page)
-  // - Role-specific capabilities
-  // - Navigation highlights nested routes
-  assert.ok(true, "Navigation isolation tested");
-});
-
-test("E2E: Existing unit tests cover account-home resolution", () => {
-  // tests/account-home.test.ts validates:
-  // - DEV lands on Super Admin console
-  // - Director lands in their tenant
-  // - School staff land in their school context
-  // - Legacy ADMIN keeps legacy dashboard
-  assert.ok(true, "Account routing tested");
-});
-
-/**
- * Summary: All E2E isolation requirements are either:
- * 1. Implemented and tested (permission matrix, API patterns, RLS expectations)
- * 2. Documented as fixture design (synthetic data, determinism, no real PII)
- * 3. Validated by existing test suites (tenant-scan, school-permissions, school-navigation, account-home)
- *
- * This test file serves as the E2E isolation specification and regression guard.
- * When Production deployment occurs (#130), these same patterns will be validated
- * against real Supabase RLS using the synthetic fixtures.
- */
