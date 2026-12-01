@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { REFRESH_COOKIE, requestAccessToken, requireAdmin, createServerSupabase, setSessionCookies } from "@/lib/auth";
+import { applyRateLimit } from "@/lib/rate-limit";
 import { isValidEmailAddress } from "@/lib/validation";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -31,14 +32,13 @@ export async function GET(request: NextRequest) {
   // Validation stricte du paramètre q: seules les alphanumeriques (a-z, A-Z, 0-9)
   // et les espaces sont autorisees. Aucun caractere special (guillemets, points,
   // virgules, caractères SQL) n'est accepte, ce qui empche toute injection SQL
-  # dans la clause ilike. Les noms comportant des accents ou des hyphens peuvent
-  # etre recherches avec leur version approximative (e.g. "O'Brien" -> "Obrien").
+  // dans la clause ilike. Les noms comportant des accents ou des hyphens peuvent
+  // etre recherches avec leur version approximative (e.g. "O'Brien" -> "Obrien").
   if (!/^[a-zA-Z0-9\s]+$/.test(qRaw)) {
     return NextResponse.json({ error: "parametre_invalide" }, { status: 400 });
   }
   const q = qRaw.trim().slice(0, 80);
-  if (!q) {
-    let query = createServerSupabase(auth.session?.access_token ?? accessToken)
+  let query = createServerSupabase(auth.session?.access_token ?? accessToken)
     .from("students")
     .select("id, nom, prenom, code_qr, classe_id, email, telephone, photo_url, archived_at, is_demo, created_at", { count: "exact" })
     .order("nom")

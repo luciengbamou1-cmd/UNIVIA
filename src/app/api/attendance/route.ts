@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { REFRESH_COOKIE, requestAccessToken, requireAdmin, createServerSupabase, setSessionCookies } from "@/lib/auth";
 import { dayWindow, isIsoDate, weekdayOfIso } from "@/lib/dashboard";
+import { applyRateLimit } from "@/lib/rate-limit";
 import { schoolInstant } from "@/lib/time";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -30,8 +31,8 @@ export async function GET(request: NextRequest) {
   // Validation stricte du paramètre q : seules les alphanumeriques et espaces
   // sont autorises. Aucun caractere special (guillemets, points, virgules,
   // caracteres SQL) n'est accepte, ce qui empche toute injection SQL dans
-  # la clause ilike. Les noms comportant des accents ou des hyphens peuvent
-  # etre recherches avec leur version approximative (e.g. "O'Brien" -> "Obrien").
+  // la clause ilike. Les noms comportant des accents ou des hyphens peuvent
+  // etre recherches avec leur version approximative (e.g. "O'Brien" -> "Obrien").
   if (!/^[a-zA-Z0-9 ]+$/.test(qRaw)) {
     return NextResponse.json({ error: "parametre_invalide" }, { status: 400 });
   }

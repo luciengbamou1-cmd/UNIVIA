@@ -51,6 +51,9 @@ export async function POST(
     if (grantError) {
       return NextResponse.json({ error: "validation_support_indisponible" }, { status: 500 });
     }
+    if (!grantRow) {
+      return NextResponse.json({ error: "grant_absent" }, { status: 403 });
+    }
 
     const result = evaluateSupportGrant(
       grantRow,
