@@ -161,6 +161,10 @@ export default function NotificationCenter() {
     () => notifications.filter(isUnread).map((notification) => notification.id),
     [notifications]
   );
+  const visibleUnreadIds = useMemo(
+    () => filteredNotifications.filter(isUnread).map((notification) => notification.id),
+    [filteredNotifications]
+  );
 
   async function updateNotifications(action: "read" | "archive", ids: string[]) {
     if (!ids.length || busy) return;
@@ -274,7 +278,7 @@ export default function NotificationCenter() {
             </label>
             <div className={styles.actions}>
               <button type="button" className={styles.buttonSecondary} onClick={() => void loadNotifications()} disabled={loading || busy}>Actualiser</button>
-              <button type="button" className={styles.button} onClick={() => void updateNotifications("read", unreadIds)} disabled={!unreadIds.length || busy}>
+              <button type="button" className={styles.button} onClick={() => void updateNotifications("read", visibleUnreadIds)} disabled={!visibleUnreadIds.length || busy}>
                 Marquer les affichées comme lues
               </button>
             </div>
