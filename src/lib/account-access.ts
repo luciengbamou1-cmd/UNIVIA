@@ -39,18 +39,23 @@ export async function resolveSignedInAccount(
   }
   if (authError || !user) return null;
 
-  const { data: platformRole, error: platformRoleError } = await supabase
-    .from("app_user_roles")
-    .select("role,is_active")
-    .eq("user_id", user.id)
-    .maybeSingle();
+  // These independent authorization reads can run concurrently after the
+  // Auth identity has been verified. Keep both results fail-closed below.
+  const [platformRoleResult, membershipResult] = await Promise.all([
+    supabase
+      .from("app_user_roles")
+      .select("role,is_active")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("school_memberships")
+      .select("school_id,role,status,teacher_id")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+  ]);
+  const { data: platformRole, error: platformRoleError } = platformRoleResult;
+  const { data: membershipData, error: membershipError } = membershipResult;
   if (platformRoleError) return null;
-
-  const { data: membershipData, error: membershipError } = await supabase
-    .from("school_memberships")
-    .select("school_id,role,status,teacher_id")
-    .eq("user_id", user.id)
-    .maybeSingle();
 
   const resolution = resolveSchoolMembership({
     platformRole: platformRole?.role ?? null,
