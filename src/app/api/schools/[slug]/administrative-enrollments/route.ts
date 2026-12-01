@@ -18,7 +18,7 @@ export async function GET(request: NextRequest, context: Context) {
   );
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const { access } = auth;
-  if (!roleCanAccess(access.role, "finance_read")) {
+  if (!roleCanAccess(access.role, "academic_read")) {
     return NextResponse.json({ error: "permission_academique_requise" }, { status: 403 });
   }
 
@@ -63,7 +63,7 @@ export async function POST(request: NextRequest, context: Context) {
   );
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const { access } = auth;
-  if (!roleCanAccess(access.role, "finance_write")) {
+  if (!roleCanAccess(access.role, "academic_write")) {
     return NextResponse.json({ error: "permission_academique_requise" }, { status: 403 });
   }
 
@@ -98,7 +98,7 @@ export async function POST(request: NextRequest, context: Context) {
     supabase.from("programs").select("id").eq("id", program_id).eq("school_id", access.school.id).maybeSingle(),
     supabase.from("academic_years").select("id").eq("id", academic_year_id).eq("school_id", access.school.id).maybeSingle(),
     supabase.from("curriculum_versions").select("id").eq("id", curriculum_version_id)
-      .eq("program_id", program_id).maybeSingle(),
+      .eq("program_id", program_id).eq("academic_year_id", academic_year_id).maybeSingle(),
   ]);
   if (studentError || progError || ayError || cvError) return NextResponse.json({ error: "erreur_base" }, { status: 500 });
   if (!student || !prog || !ay || !cv) return NextResponse.json({ error: "ressource_introuvable" }, { status: 404 });
