@@ -250,6 +250,23 @@ export default function StudentImport({ slug, classes }: { slug: string; classes
       {previewReady ? (
         <div style={{ marginTop: 14 }}>
           <p style={{ color: "#24634b", fontSize: 13 }}>{rows.length} ligne(s) prêtes à être importées dans cet établissement.</p>
+          <div style={{ overflowX: "auto", marginBottom: 14 }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+              <thead><tr>{["Ligne", "Élève", "Matricule QR", "Classe", "E-mail"].map((label) => <th key={label} style={{ padding: 8, textAlign: "left", borderBottom: "1px solid #dce4ed" }}>{label}</th>)}</tr></thead>
+              <tbody>
+                {rows.slice(0, 20).map((row, index) => (
+                  <tr key={String(index)}>
+                    <td style={{ padding: 8, borderBottom: "1px solid #edf1f5" }}>{index + 2}</td>
+                    <td style={{ padding: 8, borderBottom: "1px solid #edf1f5" }}>{[row.prenom, row.nom].filter(Boolean).join(" ")}</td>
+                    <td style={{ padding: 8, borderBottom: "1px solid #edf1f5" }}>{row.code_qr}</td>
+                    <td style={{ padding: 8, borderBottom: "1px solid #edf1f5" }}>{classes.find((item) => item.id === row.classe_id)?.nom ?? "—"}</td>
+                    <td style={{ padding: 8, borderBottom: "1px solid #edf1f5" }}>{row.email ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {rows.length > 20 ? <p style={{ color: "#718197", fontSize: 12 }}>Affichage des 20 premières lignes sur {rows.length}. Le fichier complet sera importé après confirmation.</p> : null}
+          </div>
           <button type="button" onClick={() => void confirmImport()} disabled={busy} style={{ minHeight: 40, padding: "0 14px", border: 0, borderRadius: 8, background: "#173f70", color: "#fff", fontWeight: 650 }}>
             {busy ? "Import en cours…" : "Confirmer l’import"}
           </button>
