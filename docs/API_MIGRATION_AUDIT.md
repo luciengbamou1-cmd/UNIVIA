@@ -1,142 +1,180 @@
-# UNIVIA — Audit de migration des API legacy vers tenant-scoped (Issue #159)
+# UNIVIA — Audit de migration des API opérationnelles legacy
 
-**Date** : 2026-11-30  
-**Objectif** : Identifier les endpoints API legacy (non-tenant-scoped) qui nécessitent une migration vers le modèle `/api/schools/[slug]/*` et documenter le plan de migration.
+**Issue :** #159  
+**Snapshot du code :** `main` — `ba02cfd850a5cf585adaece2cbc3f5551eb26e8f` — 1 décembre 2026  
+**Inventaire complémentaire :** `docs/INVENTORY_API_ROUTES.md`.
 
----
+> Ce document remplace les anciens nombres « 23 legacy / 35 tenant-scoped » et le taux « 41 % ». Ces mesures mélangeaient route handlers et opérations HTTP, omettaient les routes ajoutées depuis le 30 novembre et ne distinguaient pas les API partagées des API opérationnelles scolaires. Aucun pourcentage global n'est publié : les routes ne sont pas strictement équivalentes une à une.
 
-## État actuel : Deux générations d'API coexistent
+## 1. État du code versionné
 
-### Génération 1 : API Legacy (non-tenant-scoped) — 23 endpoints
-Ces endpoints utilisent le modèle d'authentification Admin/DEV basé sur `app_metadata.role` et l'isolation `is_demo` :
+| Groupe | Modules de route | Interprétation |
+|---|---:|---|
+| Tous les handlers `src/app/api/**/route.ts` | 98 | Fichiers de handlers, pas nombre de verbes HTTP |
+| Tenant-scoped `/api/schools/{slug}` | 40 | Résolution explicite d'un membership et filtrage tenant à vérifier handler par handler |
+| Plateforme `/api/platform` | 6 | Métadonnées plateforme, séparées des données scolaires |
+| API opérationnelles historiques listées ci-dessous | 26 | Routes historiques à migrer, déprécier ou justifier |
+| Autres routes partagées/publiques/post-MVP | 26 | Auth, admin, admissions, notifications, entitlements, activité |
 
-| Endpoint | Méthodes | Remplacement tenant-scoped | Priorité | État |
-|----------|----------|---------------------------|----------|------|
-| `/api/attendance` | GET, POST | `/api/schools/[slug]/attendance` | Haute | 🔴 À migrer |
-| `/api/attendance/[id]` | PATCH | `/api/schools/[slug]/attendance/[id]` | Haute | 🔴 À migrer |
-| `/api/courses` | GET, POST | `/api/schools/[slug]/courses` | Haute | 🔴 À migrer |
-| `/api/courses/[id]` | PATCH, DELETE | `/api/schools/[slug]/courses/[id]` | Haute | 🔴 À migrer |
-| `/api/students` | GET, POST | `/api/schools/[slug]/students` | Haute | 🔴 À migrer |
-| `/api/students/[id]` | PATCH, DELETE | `/api/schools/[slug]/students/[id]` | Haute | 🔴 À migrer |
-| `/api/students/import` | POST | `/api/schools/[slug]/students/import` | Haute | 🔴 À migrer |
-| `/api/teachers` | GET, POST | `/api/schools/[slug]/teachers` | Haute | 🔴 À migrer |
-| `/api/teachers/[id]` | PATCH | `/api/schools/[slug]/teachers/[id]` | Haute | 🔴 À migrer |
-| `/api/teachers/[id]/activities` | GET, POST | `/api/schools/[slug]/teachers/[id]/activities` | Haute | 🔴 À migrer |
-| `/api/teachers/activities/[id]` | PATCH | `/api/schools/[slug]/teachers/activities/[id]` | Haute | 🔴 À migrer |
-| `/api/teachers/payroll` | GET, POST | `/api/schools/[slug]/teachers/payroll` | Haute | 🔴 À migrer |
-| `/api/scolarite` | GET | `/api/schools/[slug]/school-life/fees` | Haute | 🔴 À migrer |
-| `/api/scolarite/frais` | GET, POST | `/api/schools/[slug]/school-life/fees` | Haute | 🔴 À migrer |
-| `/api/scolarite/reglement` | POST | `/api/schools/[slug]/school-life/reglement` | Haute | 🔴 À migrer |
-| `/api/scolarite/reglements` | GET | `/api/schools/[slug]/school-life/reglements` | Haute | 🔴 À migrer |
-| `/api/scolarite/export` | GET | `/api/schools/[slug]/school-life/export` | Haute | 🔴 À migrer |
-| `/api/comptabilite` | GET | `/api/schools/[slug]/accounting` | Haute | 🔴 À migrer |
-| `/api/comptabilite/depense` | POST | `/api/schools/[slug]/accounting/expenses` | Haute | 🔴 À migrer |
-| `/api/comptabilite/export` | GET | `/api/schools/[slug]/accounting/export` | Haute | 🔴 À migrer |
-| `/api/dashboard` | GET | (intégré dans dashboard tenant) | Moyenne | 🔴 À migrer |
-| `/api/dashboard/export` | GET | `/api/schools/[slug]/reports` | Moyenne | 🔴 À migrer |
-| `/api/cartes/qr` | GET | `/api/schools/[slug]/cards/qr` | Haute | 🔴 À migrer |
-| `/api/scan/context` | GET | `/api/schools/[slug]/scan/context` | Haute | 🔴 À migrer |
-| `/api/scan` | POST | `/api/schools/[slug]/scan` | Haute | 🔴 À migrer |
+Les 40 modules tenant-scoped ne remplacent pas automatiquement les 26 modules opérationnels historiques. Les chemins détail/export/import et les clients appelants doivent être comparés explicitement.
 
-### Génération 2 : API Tenant-scoped (nouvelles) — 35 endpoints
-Ces endpoints utilisent le slug d'établissement, `resolveSchoolAccess`, et la matrice de capacités.
+## 2. Correspondance des routes opérationnelles
 
----
+| Route historique | Cible tenant-scoped | État au snapshot |
+|---|---|---|
+| `/api/attendance` | `/api/schools/{slug}/attendance` | Partiel : collection tenant-scoped présente ; détail historique à migrer |
+| `/api/attendance/{id}` | — | À migrer : pas de handler tenant-scoped par identifiant |
+| `/api/attendance/export` | `/api/schools/{slug}/attendance/export` | Présent côté tenant ; comparer filtres et colonnes |
+| `/api/cartes/qr` | `/api/schools/{slug}/cards/qr` | Partiel : nouvelle page QR tenant ; dashboard historique encore legacy |
+| `/api/comptabilite` | `/api/schools/{slug}/accounting` | Présent côté tenant ; tests et release finance bloqués par #113 |
+| `/api/comptabilite/depense` | `/api/schools/{slug}/accounting/expenses` | Présent côté tenant ; revue finance requise |
+| `/api/comptabilite/export` | — | À migrer : pas d'export finance tenant identifié |
+| `/api/courses` | `/api/schools/{slug}/courses` | Collection tenant présente ; routes item legacy à traiter séparément |
+| `/api/courses/{id}` | — | À migrer : pas de handler tenant-scoped item update/delete |
+| `/api/dashboard` | `/api/schools/{slug}/overview` | Partiel : overview tenant présent ; DashboardClient historique encore legacy |
+| `/api/dashboard/export` | — | À migrer : pas d'équivalent direct identifié |
+| `/api/scan/context` | `/api/schools/{slug}/scan/context` | Mapping client présent ; fail-closed dans PR #267, en attente de merge |
+| `/api/scan` | `/api/schools/{slug}/scan` | Mapping client présent ; fail-closed dans PR #267, en attente de merge |
+| `/api/scolarite` | `/api/schools/{slug}/school-life` | Présent côté tenant ; mapping fonctionnel à valider |
+| `/api/scolarite/frais` | `/api/schools/{slug}/school-life/fees` | Présent côté tenant ; décision finance/scolarité #190 requise |
+| `/api/scolarite/reglement` | `/api/schools/{slug}/accounting/payments` | Mapping possible, mais les responsabilités/écritures doivent être validées |
+| `/api/scolarite/reglements` | — | À migrer : lecture des règlements distincte non confirmée |
+| `/api/scolarite/export` | — | À migrer : export complet scolarité tenant non identifié |
+| `/api/students` | `/api/schools/{slug}/students` | Présent côté tenant ; UI principale tenant utilise la route |
+| `/api/students/{id}` | — | À migrer : pas de handler tenant-scoped item update/archive |
+| `/api/students/import` | `/api/schools/{slug}/students/import` | Proposé par PR #268 ; UI CSV tenant en cours de validation |
+| `/api/teachers` | `/api/schools/{slug}/teachers` | Collection tenant présente ; parcours CRUD à compléter |
+| `/api/teachers/{id}` | — | À migrer : update item tenant non identifié |
+| `/api/teachers/{id}/activities` | `/api/schools/{slug}/teachers/{teacherId}/activities` | Présent côté tenant ; tests par rôle à compléter |
+| `/api/teachers/activities/{id}` | `/api/schools/{slug}/teachers/{teacherId}/activities/{activityId}` | Présent côté tenant ; mapping parent/enfant à valider |
+| `/api/teachers/payroll` | — | À migrer : aucune route payroll tenant-scoped confirmée |
 
-## Plan de migration recommandé
+## 3. Handlers historiques recensés (26)
 
-### Phase 1 : Migration des APIs de lecture (basse risque)
-1. `/api/students` → `/api/schools/[slug]/students`
-2. `/api/courses` → `/api/schools/[slug]/courses`
-3. `/api/teachers` → `/api/schools/[slug]/teachers`
-4. `/api/attendance` → `/api/schools/[slug]/attendance`
+- `/attendance/{id}/route.ts`
+- `/attendance/export/route.ts`
+- `/attendance/route.ts`
+- `/cartes/qr/route.ts`
+- `/comptabilite/depense/route.ts`
+- `/comptabilite/export/route.ts`
+- `/comptabilite/route.ts`
+- `/courses/{id}/route.ts`
+- `/courses/route.ts`
+- `/dashboard/export/route.ts`
+- `/dashboard/route.ts`
+- `/scan/context/route.ts`
+- `/scan/route.ts`
+- `/scolarite/export/route.ts`
+- `/scolarite/frais/route.ts`
+- `/scolarite/reglement/route.ts`
+- `/scolarite/reglements/route.ts`
+- `/scolarite/route.ts`
+- `/students/{id}/route.ts`
+- `/students/import/route.ts`
+- `/students/route.ts`
+- `/teachers/{id}/activities/route.ts`
+- `/teachers/{id}/route.ts`
+- `/teachers/activities/{id}/route.ts`
+- `/teachers/payroll/route.ts`
+- `/teachers/route.ts`
 
-### Phase 2 : Migration des APIs d'écriture (moyenne risque)
-1. `/api/students` POST → `/api/schools/[slug]/students` POST
-2. `/api/courses` POST → `/api/schools/[slug]/courses` POST
-3. `/api/teachers` POST → `/api/schools/[slug]/teachers` POST
-3. `/api/attendance` POST → `/api/schools/[slug]/attendance` POST
+## 4. Handlers tenant-scoped recensés (40)
 
-### Phase 3 : Migration APIs Finance/RH (haute risque, nécessite tests)
-1. `/api/scolarite/*` → `/api/schools/[slug]/school-life/*`
-2. `/api/comptabilite/*` → `/api/schools/[slug]/accounting/*`
-3. `/api/teachers/payroll` → `/api/schools/[slug]/teachers/payroll`
+- `/schools/{slug}/academic-rules/route.ts`
+- `/schools/{slug}/academic-years/route.ts`
+- `/schools/{slug}/accounting/expenses/route.ts`
+- `/schools/{slug}/accounting/lookup/route.ts`
+- `/schools/{slug}/accounting/payments/route.ts`
+- `/schools/{slug}/accounting/route.ts`
+- `/schools/{slug}/administrative-enrollments/route.ts`
+- `/schools/{slug}/admissions/applications/{id}/route.ts`
+- `/schools/{slug}/admissions/applications/route.ts`
+- `/schools/{slug}/attendance/export/route.ts`
+- `/schools/{slug}/attendance/route.ts`
+- `/schools/{slug}/cards/qr/route.ts`
+- `/schools/{slug}/classes/route.ts`
+- `/schools/{slug}/courses/route.ts`
+- `/schools/{slug}/curriculum-versions/route.ts`
+- `/schools/{slug}/departments/route.ts`
+- `/schools/{slug}/ecs/route.ts`
+- `/schools/{slug}/faculties/route.ts`
+- `/schools/{slug}/lmd-levels/route.ts`
+- `/schools/{slug}/members/[userId]/route.ts`
+- `/schools/{slug}/members/link/route.ts`
+- `/schools/{slug}/members/route.ts`
+- `/schools/{slug}/overview/route.ts`
+- `/schools/{slug}/pedagogical-enrollments/route.ts`
+- `/schools/{slug}/programs/route.ts`
+- `/schools/{slug}/scan/context/route.ts`
+- `/schools/{slug}/scan/dashboard/route.ts`
+- `/schools/{slug}/scan/route.ts`
+- `/schools/{slug}/school-life/fees/route.ts`
+- `/schools/{slug}/school-life/route.ts`
+- `/schools/{slug}/semesters/route.ts`
+- `/schools/{slug}/students/route.ts`
+- `/schools/{slug}/subscription/invoices/[invoiceId]/route.ts`
+- `/schools/{slug}/subscription/invoices/route.ts`
+- `/schools/{slug}/subscription/route.ts`
+- `/schools/{slug}/subscription/usage/route.ts`
+- `/schools/{slug}/teachers/{teacherId}/activities/{activityId}/route.ts`
+- `/schools/{slug}/teachers/{teacherId}/activities/route.ts`
+- `/schools/{slug}/teachers/route.ts`
+- `/schools/{slug}/ues/route.ts`
 
-### Phase 4 : Migration Scanner/QR (critique pour PWA/mobile)
-1. `/api/scan/context` → `/api/schools/[slug]/scan/context`
-2. `/api/scan` → `/api/schools/[slug]/scan`
-3. `/api/cartes/qr` → `/api/schools/[slug]/cards/qr`
+## 5. Flux partagés, plateforme et post-MVP
 
-### Phase 5 : Dépréciation et nettoyage
-- Supprimer les anciens endpoints après validation en Production
-- Mettre à jour le DashboardClient pour utiliser les nouveaux endpoints
-- Mettre à jour le PWA Scanner et l'application mobile
+Ces modules ne doivent pas être comptés comme API scolaires legacy à migrer mécaniquement :
+- Authentification et contexte de compte : `/api/auth/*`.
+- Administration et comptes plateforme : `/api/admin/*`, `/api/platform/*`.
+- Admissions candidat : `/api/admissions/*` ; endpoints présents, workflow candidat complet post-MVP selon #144.
+- Abonnements et permissions : `/api/entitlements/*`, `/api/platform/plans/*`, `/api/schools/{slug}/subscription/*`.
+- Notifications : `/api/notifications/*` et `/api/admissions/candidates/me/notifications`.
 
----
+## 6. Cartographie des clients
 
-## Métadonnées de migration par endpoint
+| Client | État actuel |
+|---|---|
+| Dashboard historique | Le composant historique appelle encore plusieurs API non tenant-scoped ; migration progressive requise |
+| Espaces `/[slug]` | Les pages étudiants, classes, présences, QR, scolarité et comptabilité utilisent des handlers tenant-scoped, mais les opérations CRUD et droits fins ne sont pas toutes complètes |
+| Scanner PWA | Le client résout le contexte via `/api/auth/context` et mappe les appels vers les handlers tenant-scoped ; le refus sans slug valide est proposé dans PR #267 |
+| Mobile Expo | Le helper mappe les routes scanner vers le tenant ; le refus sans token/slug est proposé dans PR #267 |
+| Import étudiant | L'ancienne UI du dashboard appelle encore `/api/students/import` ; le nouveau workspace tenant reçoit une UI CSV et un endpoint dans PR #268 |
 
-Chaque migration doit suivre ce template :
+## 7. Plan de migration
 
-```markdown
-## Endpoint: /api/[legacy] → /api/schools/[slug]/[new]
+### Phase 1 — fermer les écarts de lecture
+- Vérifier chaque nouvel espace `/[slug]` utilise les routes tenant-scoped.
+- Migrer les vues historiques qui ont un équivalent.
+- Ajouter tests positifs et négatifs pour deux memberships synthétiques, y compris changement de slug.
 
-**Validation pré-migration :**
-- [ ] Tests unitaires existants passent
-- [ ] Tests d'intégration simulateurs passent (tenant A vs tenant B)
-- [ ] Matrice de capacités vérifiée (roleCanAccess)
-- [ ] Rate limiting configuré
-- [ ] Validation entrées/sorties identique
+### Phase 2 — migrer les écritures et le cycle de vie
+- Ajouter les handlers tenant-scoped manquants par ressource et identifiant.
+- Préserver les validations serveur, les contraintes d'unicité et l'idempotence.
+- Vérifier que `school_id` et `is_demo` proviennent exclusivement du contexte serveur.
+- Couvrir import, archivage, corrections et suppression logique avant toute bascule client.
 
-**Migration :**
-- [ ] Nouvel endpoint créé avec resolveSchoolAccess + roleCanAccess
-- [ ] Tests E2E isolation multi-tenant (tests/multi-tenant-isolation.test.ts)
-- [ ] Documentation API à jour
+### Phase 3 — finance et RH
+- Finaliser le périmètre produit/finance de #190 avant d'étendre les écritures.
+- Ajouter les handlers tenant-scoped payroll seulement après décision RH et tests de calcul.
+- Ne pas réactiver la comptabilité Production avant la porte #113.
 
-**Post-migration :**
-- [ ] Ancien endpoint déprécié (retourne 410 Gone avec header Link vers nouveau)
-- [ ] DashboardClient mis à jour
-- [ ] PWA/Expo client mis à jour si concerné
-- [ ] Ancien code supprimé après période de grâce
-```
+### Phase 4 — PWA/mobile/QR
+- Conserver uniquement les routes tenant-scoped pour les opérations scanner après merge et validation de PR #267.
+- Lier chaque élément de file offline au tenant et au compte d'origine ; traiter la quarantaine/changement d'identité dans #216/#219.
+- Migrer les écrans QR historiques et valider l'impression (#214).
 
----
+### Phase 5 — déprécier
+- N'ajouter aucun header de dépréciation avant que tous les clients connus soient migrés et testés.
+- Ne supprimer aucun handler historique avant preuve d'absence d'appelant, plan de rollback et décision du mainteneur.
+- Aucune suppression ou migration distante sur Production sans autorisation explicite, sauvegarde vérifiée, plan d'exécution/retour et revue humaine (#130/#157).
 
-## Dépendances
+## 8. Critères restant à satisfaire
 
-- **#160** (modèle identité single) : requis pour que `resolveSchoolAccess` valide correctement l'unicité école/utilisateur
-- **#161** (invitations comptes existants) : requis pour la gestion des memberships
-- **#158** (tests isolation) : validé par `tests/multi-tenant-isolation.test.ts` (184 tests passent)
-- **#130** (déploiement Production) : migrations RLS/secu doivent être appliquées sur Production avant dépréciation legacy
+- [ ] Chaque handler historique a une décision documentée : conserver, migrer ou supprimer.
+- [ ] Les chemins détail, export, import et actions RH ont un équivalent tenant-scoped ou une justification documentée.
+- [ ] Les clients dashboard, PWA et Expo sont reliés à leurs appels réels ; aucun fallback global sans membership.
+- [ ] Les tests couvrent au minimum deux tenants synthétiques, chaque rôle concerné, accès direct et références croisées.
+- [ ] Les routes legacy ne sont dépréciées qu'après migration client observée et période de grâce.
+- [ ] Les écarts entre migrations versionnées et Production sont résolus par voie autorisée (#157).
 
----
-
-## Métriques de couverture
-
-| Catégorie | Legacy | Tenant-scoped | Couverture |
-|-----------|--------|--------------|------------|
-| Académique (étudiants, cours, enseignants) | 10 | 6 | 37% |
-| Présences/Scan | 3 | 3 | 50% |
-| Finance (scolarité, compta) | 6 | 5 | 45% |
-| RH (enseignants, paie) | 5 | 3 | 37% |
-| **Total** | **24** | **17** | **41%** |
-
----
-
-## Notes importantes
-
-1. **Ne pas casser le Dashboard Admin existant** : Le DashboardClient utilise encore les endpoints legacy. La migration doit se faire endpoint par endpoint avec une période de grâce.
-
-2. **PWA Scanner** : Doit être migré en dernier (Phase 4) car c'est le point d'entrée principal pour les agents de pointage.
-
-3. **Rétrocompatibilité** : Pendant la période de transition, les anciens endpoints peuvent rester actifs mais retourner un header `Deprecation: true` et `Link: <new-url>; rel="successor-version"`.
-
-4. **Tests de non-régression** : Chaque migration doit ajouter des tests dans `tests/multi-tenant-isolation.test.ts` pour valider l'isolation.
-
-5. **Production** : Aucune suppression d'endpoint legacy avant validation sur le projet Supabase Production existant (Issue #130).
-
----
-
-## Statut Issue #159
-
-**En cours** : Audit terminé, plan documenté. Prochaine étape : migrer Phase 1 (APIs de lecture).
+**Statut : en cours.** L'audit et la correspondance ont été actualisés ; les migrations de clients, handlers manquants et tests d'isolation restent à terminer.
