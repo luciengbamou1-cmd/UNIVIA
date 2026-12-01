@@ -43,12 +43,18 @@ export async function PATCH(request: NextRequest, context: Context) {
   }
   const value = body as Record<string, unknown>;
   const nextStatus = value.status;
+  const ownerId = typeof value.owner_id === "string" && UUID.test(value.owner_id)
+    ? value.owner_id
+    : null;
   const message = typeof value.message === "string" ? value.message.trim().slice(0, 5000) : null;
   const evidenceReference = typeof value.evidence_reference === "string"
     ? value.evidence_reference.trim().slice(0, 500)
     : null;
   if (!STATUSES.includes(nextStatus as IncidentStatus)) {
     return NextResponse.json({ error: "statut_incident_invalide" }, { status: 400 });
+  }
+  if (typeof value.owner_id === "string" && value.owner_id && !UUID.test(value.owner_id)) {
+    return NextResponse.json({ error: "responsable_incident_invalide" }, { status: 400 });
   }
 
   const { data: incident, error: incidentError } = await auth.access.supabase
@@ -65,6 +71,18 @@ export async function PATCH(request: NextRequest, context: Context) {
 
   const now = new Date().toISOString();
   const updates: Record<string, unknown> = { status: nextStatus, updated_at: now };
+  if (ownerId) {
+    const { data: ownerMembership, error: ownerError } = await auth.access.supabase
+      .from("school_memberships")
+      .select("user_id")
+      .eq("school_id", auth.access.school.id)
+      .eq("user_id", ownerId)
+      .eq("status", "active")
+      .maybeSingle();
+    if (ownerError) return NextResponse.json({ error: "responsable_incident_indisponible" }, { status: 500 });
+    if (!ownerMembership) return NextResponse.json({ error: "responsable_incident_hors_tenant" }, { status: 403 });
+    updates.owner_id = ownerId;
+  }
   if (nextStatus === "confirme") updates.confirmed_at = now;
   if (nextStatus === "contenu") updates.contained_at = now;
   if (nextStatus === "en_recuperation") updates.recovered_at = now;
