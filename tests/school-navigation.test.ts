@@ -39,6 +39,7 @@ test("school navigation respects role capabilities", () => {
   const registrar = getSchoolNavigation(slug, "registrar");
   assert.ok(registrar.some((item) => item.label === "Cartes QR"));
   assert.ok(registrar.some((item) => item.label === "Élèves"));
+  assert.ok(registrar.some((item) => item.label === "Admissions"));
   assert.ok(!registrar.some((item) => item.label === "Personnel"));
 
   const teacher = getSchoolNavigation(slug, "teacher");
@@ -102,6 +103,8 @@ test("school navigation sections group existing routes without changing role acc
     ["Pilotage", "Finances", "Analyses", "Assistance"]
   );
   assert.ok(!accountantSections.some((section) =>
-    section.items.some((item) => item.href.endsWith("/students"))
+    section.items.some((item) => item.href.endsWith("/students") || item.href.endsWith("/admissions"))
   ));
+  const academicSection = directorSections.find((section) => section.label === "Académique");
+  assert.ok(academicSection?.items.some((item) => item.href.endsWith("/admissions")));
 });
