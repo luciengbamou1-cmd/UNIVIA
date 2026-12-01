@@ -49,13 +49,13 @@ test("every school page resolves the requested membership and enforces server-si
   for (const href of routePaths) {
     const source = readFileSync(routeFile(href), "utf8");
     assert.match(source, /resolveSchoolAccess/, href + " must resolve the requested tenant on the server");
-    assert.match(source, /if\\s*\\(!result\\.ok\\)/, href + " must deny missing or invalid membership");
-    assert.match(source, /redirect\\(|notFound\\(/, href + " must have a deliberate denied/not-found path");
+    assert.match(source, /if\s*\(!result\.ok\)/, href + " must deny missing or invalid membership");
+    assert.match(source, /redirect\(|notFound\(/, href + " must have a deliberate denied/not-found path");
   }
 
   assert.match(
     readFileSync("src/app/[slug]/accounting/page.tsx", "utf8"),
-    /roleCanAccess\\(access\\.role,\\s*"finance_read"\\)/
+    /roleCanAccess\(access\.role,\s*"finance_read"\)/
   );
   for (const href of ["/" + slug + "/students", "/" + slug + "/classes", "/" + slug + "/qr-cards"]) {
     assert.match(readFileSync(routeFile(href), "utf8"), /academic_write/);
@@ -69,8 +69,8 @@ test("every school page resolves the requested membership and enforces server-si
 test("school shell exposes accessible route navigation and current page state", () => {
   const shell = readFileSync("src/components/schools/SchoolShell.tsx", "utf8");
   assert.match(shell, /aria-label="Navigation de l’établissement"/);
-  assert.match(shell, /aria-current=\\{item\\.href === current\\.href \\? "page" : undefined\\}/);
-  assert.match(shell, /getSchoolNavigation\\(slug, role\\)/);
+  assert.match(shell, /aria-current=\{item\.href === current\.href \? "page" : undefined\}/);
+  assert.match(shell, /getSchoolNavigation\(slug, role\)/);
 });
 
 test("navigation highlights an exact page and its nested routes only", () => {
