@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { getCurrentPlatformNavigationItem, getPlatformNavigation } from "@/lib/platform-navigation";
 import styles from "./PlatformShell.module.css";
 
 type Props = {
@@ -11,22 +12,14 @@ type Props = {
   email: string;
 };
 
-const navigation = [
-  { href: "/platform/schools", label: "Vue d’ensemble" },
-  { href: "/platform/establishments", label: "Établissements" },
-  { href: "/platform/accounts", label: "Comptes utilisateurs" },
-  { href: "/platform/activity", label: "Activité et sécurité" },
-];
-
 export default function PlatformShell({ children, fullName, email }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
 
-  const current = navigation.find((item) =>
-    pathname === item.href || (item.href !== "/platform/schools" && pathname.startsWith(item.href + "/"))
-  ) ?? navigation[0];
+  const navigation = getPlatformNavigation();
+  const current = getCurrentPlatformNavigationItem(pathname);
 
   async function handleLogout() {
     if (loggingOut) return;
