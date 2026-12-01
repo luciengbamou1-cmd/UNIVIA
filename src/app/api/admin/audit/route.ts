@@ -66,9 +66,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const auth = await requireAdmin(requestAccessToken(request), request.cookies.get(REFRESH_COOKIE)?.value);
+  const auth = await requirePlatformDev(requestAccessToken(request), request.cookies.get(REFRESH_COOKIE)?.value);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
-  if (auth.user.role !== "dev") return NextResponse.json({ error: "role_dev_requis" }, { status: 403 });
 
   let payload: unknown;
   try { payload = await request.json(); } catch {
@@ -108,7 +107,7 @@ export async function POST(request: NextRequest) {
     if (error) return NextResponse.json({ error: "journal_indisponible" }, { status: 500 });
 
     const response = NextResponse.json({ logged: true, id: data }, { status: 201 });
-    if (auth.session) setSessionCookies(response, auth.session);
+    if (auth.access.session) setSessionCookies(response, auth.access.session);
     return response;
   } catch {
     return NextResponse.json({ error: "configuration_admin_indisponible" }, { status: 503 });
