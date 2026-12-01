@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { getCurrentPlatformNavigationItem, getPlatformNavigation } from "@/lib/platform-navigation";
 import styles from "./PlatformShell.module.css";
 
@@ -46,9 +46,27 @@ export default function PlatformShell({ children, fullName, email }: Props) {
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((open) => !open);
+        setSearchQuery("");
+      }
+      if (event.key === "Escape") setSearchOpen(false);
+    }
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
 
   const navigation = getPlatformNavigation();
   const current = getCurrentPlatformNavigationItem(pathname);
+  const searchResults = navigation.filter((item) =>
+    item.label.toLocaleLowerCase("fr").includes(searchQuery.trim().toLocaleLowerCase("fr"))
+  );
 
   async function handleLogout() {
     if (loggingOut) return;
@@ -138,6 +156,19 @@ export default function PlatformShell({ children, fullName, email }: Props) {
             </div>
           </div>
           <div className={styles.topActions}>
+            <button
+              type="button"
+              className={styles.searchButton}
+              onClick={() => { setSearchQuery(""); setSearchOpen(true); }}
+              aria-label="Rechercher une page"
+              title="Rechercher une page (Ctrl+K)"
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/>
+              </svg>
+              <span>Rechercher</span>
+              <kbd>Ctrl K</kbd>
+            </button>
             <div className={styles.topProfile} aria-label="Compte connecté : Super Administrateur">
               <span className={styles.profileAvatar} aria-hidden="true">SA</span>
               <span className={styles.profileIdentity}>
@@ -155,6 +186,47 @@ export default function PlatformShell({ children, fullName, email }: Props) {
             </button>
           </div>
         </header>
+        {searchOpen ? (
+          <>
+            <button
+              type="button"
+              className={styles.searchBackdrop}
+              aria-label="Fermer la recherche"
+              onClick={() => setSearchOpen(false)}
+            />
+            <section className={styles.searchDialog} role="dialog" aria-modal="true" aria-label="Recherche de pages plateforme">
+              <div className={styles.searchDialogInput}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/>
+                </svg>
+                <input
+                  autoFocus
+                  type="search"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="Rechercher une page..."
+                  aria-label="Rechercher dans les pages de la plateforme"
+                />
+                <kbd>ESC</kbd>
+              </div>
+              <div className={styles.searchResults}>
+                {searchResults.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={styles.searchResult}
+                    onClick={() => setSearchOpen(false)}
+                  >
+                    <span>{item.label}</span>
+                    <span aria-hidden="true">↗</span>
+                  </Link>
+                ))}
+                {!searchResults.length ? <p className={styles.searchEmpty}>Aucune page ne correspond à cette recherche.</p> : null}
+              </div>
+              <p className={styles.searchFooter}>La recherche porte sur les rubriques de l'administration centrale.</p>
+            </section>
+          </>
+        ) : null}
         {logoutError ? <p className={styles.logoutError} role="alert">{logoutError}</p> : null}
         <main className={styles.content}>{children}</main>
       </div>
