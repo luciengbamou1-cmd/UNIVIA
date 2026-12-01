@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ChangeEvent } from "react";
+import styles from "@/components/dashboard/Management.module.css";
 
 type ClassItem = { id: string; nom: string };
 type ImportRow = {
@@ -225,51 +226,67 @@ export default function StudentImport({ slug, classes }: { slug: string; classes
   }
 
   return (
-    <section aria-labelledby="student-import-title" style={{ marginTop: 20, padding: 20, border: "1px solid #dce4ed", borderRadius: 14, background: "#fff" }}>
-      <h2 id="student-import-title" style={{ margin: "0 0 6px", fontSize: 18 }}>Importer des élèves (CSV)</h2>
-      <p style={{ margin: "0 0 14px", color: "#718197", fontSize: 13 }}>
+    <section className={styles.panel} aria-labelledby="student-import-title">
+      <div className={styles.pagination}>
+        <div>
+          <h2 id="student-import-title" className={styles.panelTitle}>Importer des étudiants (CSV)</h2>
+          <p className={styles.hint}>
+            5 Mo maximum · 500 lignes maximum. Le serveur valide le fichier avant toute écriture.
+          </p>
+        </div>
+        <span className={styles.muted}>Import sécurisé</span>
+      </div>
+      <p className={styles.hint} style={{ marginTop: 12 }}>
         Colonnes reconnues : nom, prenom, code_qr ou matricule, classe ou classe_id, email, telephone.
-        La prévisualisation est vérifiée par le serveur avant toute écriture.
       </p>
-      <label style={{ display: "grid", gap: 6, maxWidth: 440, color: "#526780", fontSize: 13, fontWeight: 600 }}>
-        Fichier CSV (5 Mo maximum, 500 lignes)
-        <input type="file" accept=".csv,text/csv" onChange={(event) => void validateFile(event)} disabled={busy} />
+      <label className={styles.field} style={{ maxWidth: 440, marginTop: 14 }}>
+        Fichier CSV
+        <input className={styles.input} type="file" accept=".csv,text/csv" onChange={(event) => void validateFile(event)} disabled={busy} />
       </label>
-      {fileName ? <p style={{ color: "#526780", fontSize: 13 }}>Fichier : {fileName}</p> : null}
-      {notice ? <p role="status" style={{ color: "#24634b", fontSize: 13 }}>{notice}</p> : null}
-      {error ? <p role="alert" style={{ color: "#9c3f32", fontSize: 13 }}>{error}</p> : null}
+      {fileName ? <p className={styles.hint} style={{ marginTop: 10 }}>Fichier sélectionné : {fileName}</p> : null}
+      {notice ? <p className={styles.success} role="status" style={{ marginTop: 12 }}>{notice}</p> : null}
+      {error ? <p className={styles.error} role="alert" style={{ marginTop: 12 }}>{error}</p> : null}
       {errors.length ? (
         <div style={{ marginTop: 12 }}>
-          <p style={{ color: "#9c3f32", fontSize: 13 }}>{errors.length} erreur(s) détectée(s). Aucune ligne n’a été importée.</p>
-          <ul style={{ margin: "8px 0", paddingLeft: 20, color: "#7f3029", fontSize: 13 }}>
-            {errors.slice(0, 20).map((item, index) => <li key={String(item.row) + "-" + item.error + "-" + index}>Ligne {item.row} : {errorText(item.error)}</li>)}
+          <p className={styles.error}>{errors.length} erreur(s) détectée(s). Aucune ligne n’a été importée.</p>
+          <ul className={styles.diagnosticList}>
+            {errors.slice(0, 20).map((item, index) => (
+              <li className={styles.diagnosticItem} key={String(item.row) + "-" + item.error + "-" + index}>
+                <span>Ligne {item.row}</span>
+                <span className={styles.statusWarning}>{errorText(item.error)}</span>
+              </li>
+            ))}
           </ul>
-          <button type="button" onClick={exportErrors} style={{ border: "1px solid #b94a42", borderRadius: 8, background: "#fff", color: "#963b34", padding: "8px 12px" }}>Télécharger le rapport d’erreurs</button>
+          <div className={styles.actions} style={{ marginTop: 12 }}>
+            <button className={styles.buttonDanger} type="button" onClick={exportErrors}>Télécharger le rapport d’erreurs</button>
+          </div>
         </div>
       ) : null}
       {previewReady ? (
-        <div style={{ marginTop: 14 }}>
-          <p style={{ color: "#24634b", fontSize: 13 }}>{rows.length} ligne(s) prêtes à être importées dans cet établissement.</p>
-          <div style={{ overflowX: "auto", marginBottom: 14 }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-              <thead><tr>{["Ligne", "Élève", "Matricule QR", "Classe", "E-mail"].map((label) => <th key={label} style={{ padding: 8, textAlign: "left", borderBottom: "1px solid #dce4ed" }}>{label}</th>)}</tr></thead>
+        <div style={{ marginTop: 16 }}>
+          <p className={styles.success}>{rows.length} ligne(s) prêtes à être importées dans cet établissement.</p>
+          <div className={styles.tableWrap} style={{ marginTop: 12 }}>
+            <table className={styles.table}>
+              <thead><tr>{["Ligne", "Étudiant", "Matricule QR", "Classe", "E-mail"].map((label) => <th key={label}>{label}</th>)}</tr></thead>
               <tbody>
                 {rows.slice(0, 20).map((row, index) => (
                   <tr key={String(index)}>
-                    <td style={{ padding: 8, borderBottom: "1px solid #edf1f5" }}>{index + 2}</td>
-                    <td style={{ padding: 8, borderBottom: "1px solid #edf1f5" }}>{[row.prenom, row.nom].filter(Boolean).join(" ")}</td>
-                    <td style={{ padding: 8, borderBottom: "1px solid #edf1f5" }}>{row.code_qr}</td>
-                    <td style={{ padding: 8, borderBottom: "1px solid #edf1f5" }}>{classes.find((item) => item.id === row.classe_id)?.nom ?? "—"}</td>
-                    <td style={{ padding: 8, borderBottom: "1px solid #edf1f5" }}>{row.email ?? "—"}</td>
+                    <td>{index + 2}</td>
+                    <td>{[row.prenom, row.nom].filter(Boolean).join(" ")}</td>
+                    <td>{row.code_qr}</td>
+                    <td>{classes.find((item) => item.id === row.classe_id)?.nom ?? "—"}</td>
+                    <td>{row.email ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            {rows.length > 20 ? <p style={{ color: "#718197", fontSize: 12 }}>Affichage des 20 premières lignes sur {rows.length}. Le fichier complet sera importé après confirmation.</p> : null}
           </div>
-          <button type="button" onClick={() => void confirmImport()} disabled={busy} style={{ minHeight: 40, padding: "0 14px", border: 0, borderRadius: 8, background: "#173f70", color: "#fff", fontWeight: 650 }}>
-            {busy ? "Import en cours…" : "Confirmer l’import"}
-          </button>
+          {rows.length > 20 ? <p className={styles.hint} style={{ marginTop: 8 }}>Affichage des 20 premières lignes sur {rows.length}. Le fichier complet sera importé après confirmation.</p> : null}
+          <div className={styles.actions} style={{ marginTop: 14 }}>
+            <button className={styles.button} type="button" onClick={() => void confirmImport()} disabled={busy}>
+              {busy ? "Import en cours…" : "Confirmer l’import"}
+            </button>
+          </div>
         </div>
       ) : null}
     </section>
