@@ -4,6 +4,7 @@ import { REFRESH_COOKIE, SESSION_COOKIE } from "@/lib/auth";
 import { resolveSchoolAccess } from "@/lib/school-access";
 import { roleCanAccess } from "@/lib/school-permissions";
 import StudentManager from "@/components/schools/StudentManager";
+import StudentImport from "@/components/schools/StudentImport";
 import SchoolShell from "@/components/schools/SchoolShell";
 import styles from "@/components/schools/SchoolWorkspace.module.css";
 
@@ -50,6 +51,10 @@ export default async function SchoolStudentsPage({ params }: { params: Promise<{
           <div className={styles.demoNotice}>Environnement de démonstration : les dossiers affichés sont des données de test.</div>
         ) : null}
         <StudentManager
+          slug={slug}
+          classes={(classes ?? []).map((item) => ({ id: item.id, nom: item.nom }))}
+        />
+        <StudentImport
           slug={slug}
           classes={(classes ?? []).map((item) => ({ id: item.id, nom: item.nom }))}
         />
