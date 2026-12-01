@@ -197,8 +197,11 @@
   async function renderNetwork() {
     const online = VC.api.isOnline();
     const pending = await VC.api.pendingCount();
+    const quarantined = await VC.api.quarantinedCount();
     el.net.textContent =
-      (online ? "En ligne" : "Hors ligne") + (pending ? " · " + pending + " en attente" : "");
+      (online ? "En ligne" : "Hors ligne") +
+      (pending ? " · " + pending + " en attente" : "") +
+      (quarantined ? " · " + quarantined + " isolé(s)" : "");
     el.net.className = "chip " + (online ? (pending ? "pending" : "is-online") : "is-offline");
   }
 
@@ -226,7 +229,7 @@
       who: r.nom || r.code,
       code: r.code,
       at: r.at,
-      tag: r.state === "pending" ? "EN ATTENTE" : r.state === "rejected" ? "REJETÉ" : (r.note || ""),
+      tag: r.state === "pending" ? "EN ATTENTE" : r.state === "quarantined" ? "ISOLÉ · " + (r.note || "non synchronisé") : r.state === "rejected" ? "REJETÉ" : (r.note || ""),
       kind: r.state,
     }));
     if (!items.length) {
@@ -520,10 +523,11 @@
   function openSettings() {
     el.setSound.checked = VC.api.prefs.sound !== false;
     el.setVibrate.checked = VC.api.prefs.vibrate !== false;
-    VC.api.pendingCount().then((n) => {
-      el.pendingNote.textContent = n
-        ? n + " pointage(s) EN ATTENTE de synchronisation."
-        : "Aucun pointage en attente.";
+    Promise.all([VC.api.pendingCount(), VC.api.quarantinedCount()]).then(([pending, quarantined]) => {
+      el.pendingNote.textContent = [
+        pending ? pending + " pointage(s) EN ATTENTE de synchronisation." : "Aucun pointage en attente.",
+        quarantined ? quarantined + " pointage(s) ISOLÉ(S) : autre compte/établissement ou origine inconnue. Ils ne seront pas rejoués." : "",
+      ].filter(Boolean).join(" ");
     });
     el.settings.showModal();
   }
@@ -532,7 +536,7 @@
     el.setSound.addEventListener("change", () => VC.api.setPref("sound", el.setSound.checked));
     el.setVibrate.addEventListener("change", () => VC.api.setPref("vibrate", el.setVibrate.checked));
     el.clearQueue.addEventListener("click", () => {
-      if (!confirm("Vider la file en attente ? Les pointages non synchronisés seront perdus.")) return;
+      if (!confirm("Supprimer tous les pointages locaux en attente ou isolés ? Les entrées non confirmées seront perdues définitivement.")) return;
       VC.api.clearQueue().then(() => {
         renderNetwork();
         toast("File locale vidée");
