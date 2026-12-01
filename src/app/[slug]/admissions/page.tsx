@@ -39,7 +39,7 @@ export default async function SchoolAdmissionsPage({ params }: { params: Promise
           <div className={styles.pageIntro}>
             <p className={styles.eyebrow}>ADMISSIONS ET CANDIDATURES</p>
             <h1 className={styles.title}>Admissions</h1>
-            <p className={styles.lead}>Examinez les dossiers, vérifiez les pièces et consignez les décisions d'admission.</p>
+            <p className={styles.lead}>Examinez les dossiers, vérifiez les pièces et consignez les décisions d&apos;admission.</p>
           </div>
           <span className={styles.context}>{access.school.name}</span>
         </header>
