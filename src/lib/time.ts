@@ -5,17 +5,6 @@
 
 export const SCHOOL_TIME_ZONE = "Africa/Conakry";
 
-const dateTimeFormatter = new Intl.DateTimeFormat("fr-CA", {
-  timeZone: SCHOOL_TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  weekday: "short",
-  hour12: false,
-});
-
 /** 0 = dimanche … 6 = samedi (même convention que courses.jour_semaine). */
 const WEEKDAY_BY_LABEL: Record<string, number> = {
   dim: 0,
@@ -36,8 +25,18 @@ export type SchoolInstant = {
   jourSemaine: number;
 };
 
-export function schoolInstant(at: Date = new Date()): SchoolInstant {
-  const parts = dateTimeFormatter.formatToParts(at);
+export function schoolInstant(at: Date = new Date(), timeZone: string = SCHOOL_TIME_ZONE): SchoolInstant {
+  const formatter = new Intl.DateTimeFormat("fr-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    weekday: "short",
+    hour12: false,
+  });
+  const parts = formatter.formatToParts(at);
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   const jour = `${get("year")}-${get("month")}-${get("day")}`;
   const heure = `${get("hour")}:${get("minute")}`;
