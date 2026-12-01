@@ -54,6 +54,9 @@ export async function PATCH(request: NextRequest, context: Context) {
   if (!STATUSES.includes(nextStatus as TicketStatus)) {
     return NextResponse.json({ error: "statut_ticket_invalide" }, { status: 400 });
   }
+  if (typeof value.owner_id === "string" && value.owner_id && !UUID.test(value.owner_id)) {
+    return NextResponse.json({ error: "responsable_ticket_invalide" }, { status: 400 });
+  }
 
   const { data: ticket, error: ticketError } = await access.supabase
     .from("support_tickets")
@@ -72,7 +75,18 @@ export async function PATCH(request: NextRequest, context: Context) {
     status: nextStatus,
     updated_at: now,
   };
-  if (ownerId) updates.owner_id = ownerId;
+  if (ownerId) {
+    const { data: ownerMembership, error: ownerError } = await access.supabase
+      .from("school_memberships")
+      .select("user_id")
+      .eq("school_id", access.school.id)
+      .eq("user_id", ownerId)
+      .eq("status", "active")
+      .maybeSingle();
+    if (ownerError) return NextResponse.json({ error: "responsable_ticket_indisponible" }, { status: 500 });
+    if (!ownerMembership) return NextResponse.json({ error: "responsable_ticket_hors_tenant" }, { status: 403 });
+    updates.owner_id = ownerId;
+  }
   if (nextStatus === "resolu") updates.resolved_at = now;
   if (nextStatus === "ferme") updates.closed_at = now;
 

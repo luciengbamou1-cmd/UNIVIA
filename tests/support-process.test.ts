@@ -7,6 +7,7 @@ import {
   isSupportCategory,
   isSupportPriority,
 } from "../src/lib/support-process.ts";
+import { getSchoolNavigation } from "../src/lib/school-navigation.ts";
 
 test("le cycle de vie des tickets accepte uniquement les transitions prévues", () => {
   assert.ok(canTransitionTicket("nouveau", "triage"));
@@ -40,4 +41,12 @@ test("catégories, priorités et références sont bornées", () => {
     createSupportReference("securite", new Date("2026-12-01T12:00:00Z"), () => 0),
     "SEC-2026-0000"
   );
+});
+
+test("la navigation scolaire expose le support à tous les rôles tenant", () => {
+  for (const role of ["director", "admin", "accountant", "registrar", "teacher"] as const) {
+    assert.ok(
+      getSchoolNavigation("ecole-test", role).some((item) => item.href === "/ecole-test/support")
+    );
+  }
 });
