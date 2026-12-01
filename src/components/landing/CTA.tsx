@@ -7,7 +7,7 @@ export default function CTA() {
       <div className={styles.container}>
         <div className={styles.content}>
           <div className={styles.textContent}>
-            <p className={styles.eyebrow}>Accès à la plateforme</p>
+            <p className={styles.eyebrow}>Accès et prochaines étapes</p>
             <h2 id="cta-title" className={styles.title}>
               Un périmètre pilote centré sur les opérations essentielles
             </h2>
