@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { getSchoolNavigation, isSchoolNavigationItemActive } from "../src/lib/school-navigation.ts";
+import {
+  getSchoolNavigation,
+  getSchoolNavigationSections,
+  isSchoolNavigationItemActive,
+} from "../src/lib/school-navigation.ts";
 
 const slug = "ucao";
 const roles = ["director", "admin", "accountant", "registrar", "teacher"] as const;
@@ -78,4 +82,26 @@ test("navigation highlights an exact page and its nested routes only", () => {
   assert.equal(isSchoolNavigationItemActive("/ucao/students/new", "/ucao/students"), true);
   assert.equal(isSchoolNavigationItemActive("/ucao/attendance", "/ucao/students"), false);
   assert.equal(isSchoolNavigationItemActive("/autre/students", "/ucao/students"), false);
+});
+
+
+test("school navigation sections group existing routes without changing role access", () => {
+  const directorSections = getSchoolNavigationSections(slug, "director");
+  assert.deepEqual(
+    directorSections.map((section) => section.label),
+    ["Pilotage", "Académique", "Vie universitaire", "Finances", "Administration", "Analyses", "Assistance"]
+  );
+  assert.deepEqual(
+    directorSections.flatMap((section) => section.items.map((item) => item.href)),
+    getSchoolNavigation(slug, "director").map((item) => item.href)
+  );
+
+  const accountantSections = getSchoolNavigationSections(slug, "accountant");
+  assert.deepEqual(
+    accountantSections.map((section) => section.label),
+    ["Pilotage", "Finances", "Analyses", "Assistance"]
+  );
+  assert.ok(!accountantSections.some((section) =>
+    section.items.some((item) => item.href.endsWith("/students"))
+  ));
 });
