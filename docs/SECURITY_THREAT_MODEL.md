@@ -1,184 +1,91 @@
-# UNIVIA — Modèle de Menaces et Revue de Sécurité (Issue #226)
+# UNIVIA — Modèle de menaces et revue de sécurité préliminaire
 
-**Date** : 2026-11-30  
-**Version** : 1.0  
-**Auteur** : Équipe sécurité UNIVIA  
-**Statut** : En application — Review humaine requise avant pilote Production
+**Issue de suivi :** #226  
+**Version :** 1.1 — 1 décembre 2026  
+**Statut :** analyse documentaire et code préliminaire ; revue humaine et validation Production non attestées.
 
----
+> Ce document ne constitue pas une certification de sécurité ni une preuve que toutes les migrations, policies RLS, buckets ou contrôles sont déployés sur Production.
 
-## 1. Périmètre et Méthodologie
+## 1. Périmètre et limites de preuve
 
-### 1.1 Périmètre
-- **API Web** : 58 endpoints (Next.js App Router)
-- **PWA Scanner** : public/scanner (Pointage QR hors ligne)
-- **Mobile Expo** : src/screens, src/services, src/lib (12 fichiers)
-- **Base de données** : 15 migrations Supabase, 23 tables, RLS activé sur toutes
-- **Auth** : Supabase Auth (JWT, refresh tokens, sessions server-side)
-- **Stockage** : Buckets `school-documents` (privé), `student-photos` (privé)
+Le dépôt comprend une application web Next.js, une PWA scanner, une application Expo, des routes API, des migrations Supabase et des tests automatisés. Le contenu de ces fichiers prouve la présence de code versionné, pas son déploiement ni son comportement dans le projet Production.
 
-### 1.2 Méthodologie
-- Analyse statique du code (TypeScript, SQL, JS PWA)
-- Revue des migrations RLS et policies
-- Revue des dépendances (npm audit high/critical)
-- Modélisation STRIDE par composant
+La CI GitHub Actions du 1 décembre 2026, run #46572850627, a réussi sur le commit ba02cfd850a5cf585adaece2cbc3f5551eb26e8f pour l'installation/validation des dépendances, lint, tests unitaires, typecheck et build web. Ce résultat ne vérifie pas les policies PostgreSQL réelles, les comptes Auth, les objets Storage ou les données Production.
 
----
+Le rapport de réconciliation #157 signale des écarts entre migrations versionnées et historique distant au moment de son inspection. Il doit être revalidé avant toute opération. Le présent document ne déclare pas que RLS est actif sur toutes les tables Production ni que les migrations récentes y ont été appliquées.
 
-## 2. Modèle de Menaces (STRIDE)
+## 2. Principes d'architecture à préserver
 
-### 2.1 Authentification et Sessions
+- Le compte scolaire appartient à un seul établissement (single).
+- Le rôle plateforme DEV est distinct des rôles scolaires et n'accorde pas d'accès transversal implicite.
+- L'accès scolaire dépend d'un membership actif, du rôle/capacité, du contexte tenant et, lorsque requis, de l'entitlement.
+- Les contrôles doivent exister côté serveur et, pour les tables concernées, dans les policies RLS.
+- Les fichiers privés nécessitent contrôle d'accès à la ressource et URL signée de durée limitée.
+- Les tests et exemples utilisent des fixtures synthétiques et ne touchent pas aux dossiers clients.
 
-| Menace | Description | Gravité | Mitigation | Statut |
-|--------|-------------|---------|------------|--------|
-| **Spoofing** : Vol de session JWT | Token d'accès volé via XSS/HTTPS manquant | **Critique** | HttpOnly/Secure/SameSite=Strict cookies, rotation refresh, courte durée access (15min) | ✅ Implémenté |
-| **Tampering** : Manipulation JWT | Clé secrète faible, algorithme `none` | **Critique** | Supabase gère JWS (RS256), pas de clé exposée côté client | ✅ Supabase géré |
-| **Repudiation** : Absence d'audit login | Pas de trace des connexions/échecs | **Élevé** | `log_auth_event` + audit_logs `LOGIN_SUCCESS/FAILED` | ✅ Implémenté |
-| **Info Disclosure** : Énumération utilisateurs | Timing attacks sur login/password reset | **Moyen** | Réponses constantes, rate limiting (5-60 req/min) | ✅ Implémenté |
-| **DoS** : Bruteforce authentification | Tentatives illimitées | **Élevé** | Rate limiting par IP + email (5-60 req/min selon endpoint) | ✅ Implémenté |
+La matrice de rôle actuelle est documentée dans docs/ADMIN_ROLES.md et docs/architecture/permissions-matrix.md. Les écarts entre routes historiques et routes tenant-scoped restent à suivre dans #159.
 
-### 2.2 Contrôle d'Accès (RBAC + RLS)
+## 3. Menaces à examiner
 
-| Menace | Description | Gravité | Mitigation | Statut |
-|--------|-------------|---------|------------|--------|
-| **Elévation Privilèges** : Role confusion | Admin agit comme DEV, teacher comme admin | **Critique** | Matrice `roleCanAccess` centralisée, `resolveSignedInAccount` vérifie `app_user_roles` + `school_memberships`, RLS `private.is_operational_user()` / `private.current_school_id()` | ✅ Implémenté |
-| **IDOR** : Accès cross-tenant | User school A accède données school B | **Critique** | RLS `school_id = current_school_id()` sur TOUTES tables tenant, `resolveSchoolAccess` valide membership avant requête | ✅ Implémenté |
-| **Bypass RLS** : Client contourne policies | Injection SQL, privilege escalation | **Critique** | RLS enforced + `revoke all on tables from anon, authenticated`, grants limités, service_role seulement côté serveur | ✅ Implémenté |
-| **Escalation Teacher** | Teacher accède données admin | **Élevé** | `roleCanAccess("teacher", "finance_read") = false`, RLS teacher voit seulement ses cours/élèves | ✅ Implémenté |
+| Domaine | Menace | Contrôle attendu | Preuve nécessaire |
+|---|---|---|---|
+| Auth / sessions | Vol, rejeu ou fixation de session | Cookies sûrs, rotation, invalidation et validation serveur | Tests d'intégration et revue configuration |
+| Autorisation | Confusion DEV / rôle scolaire | Garde plateforme séparé, pas de membership implicite | Tests positifs/négatifs et revue humaine |
+| Tenant | IDOR ou référence d'une autre école | Tenant dérivé du membership et vérifié côté serveur | Tests entre deux tenants et vérification RLS |
+| API historiques | Contournement du tenant par endpoint ancien | Migration ou dépréciation contrôlée des endpoints legacy | Inventaire clients, tests et plan de retrait (#159) |
+| Abonnement | Module accessible malgré absence d'entitlement | Vérifier tenant actif + permission + entitlement côté serveur | Tests sur chaque point d'entrée pertinent (#209) |
+| Storage | URL publique ou accès à un fichier d'un autre tenant | Bucket privé, ownership et URL signée | Policies et objets observés en Production |
+| Import / export | Fuite, injection ou export trop large | Validation, limites, pagination et autorisation tenant | Tests négatifs et vérification de contenu |
+| Scan hors ligne | Double présence ou mauvais contexte | Idempotence, queue persistante et revalidation côté serveur | Tests perte réseau, reprise, doublons et session expirée |
+| Données personnelles | Collecte ou conservation excessive | Minimisation, accès restreint et politique validée | Revue juridique et inventaire des flux |
+| Audit / support | Accès non tracé ou données trop visibles | Audit append-only, accès minimal, support limité | Tests et revue humaine |
 
-### 2.3 Stockage et Documents
+## 4. État des composants versionnés
 
-| Menace | Description | Gravité | Mitigation | Statut |
-|--------|-------------|---------|------------|--------|
-| **IDOR Storage** : Accès docs autre école | URL signée devinée/partagée | **Élevé** | Bucket `school-documents` privé, policies `foldername(name))[1] = current_school_id()`, `school-documents` non public | ✅ Implémenté |
-| **Exfiltration Photos Élèves** | Bucket public accessible | **Critique** | Migration bucket privé `student-photos`, URLs signées serveur (`createSignedUrl`), policies RLS | ✅ Implémenté (Issue #162) |
-| **Upload Malveillant** | Script/EXE uploadé | **Moyen** | `allowed_mime_types`: pdf/jpeg/png/webp, `file_size_limit: 10MB`, scan antivirus côté serveur (TODO) | ⚠️ Partiel |
+Les éléments suivants existent dans le dépôt et disposent de tests ou d'une documentation associée : garde d'accès plateforme, matrice de permissions scolaires, routes tenant-scoped, journalisation d'audit, helper d'URL de photo, règles de rate limiting et tests synthétiques d'isolation.
 
-### 2.4 Base de Données
+Ils ne sont pas déclarés déployés ou validés sur Production par cette seule constatation. En particulier :
+- l'existence d'une migration de bucket privé ne prouve pas que le bucket Production est privé ni que tous les objets historiques ont été déplacés ;
+- l'existence de policies RLS dans un fichier SQL ne prouve pas qu'elles sont installées sur Production ;
+- les tests Node avec mocks/fixtures ne remplacent pas un test réel PostgreSQL/RLS ;
+- la présence de routes tenant-scoped ne prouve pas que tous les clients ont cessé d'utiliser les endpoints legacy ;
+- le code d'entitlements ne prouve pas que chaque page, API, export, tâche et client mobile l'applique.
 
-| Menace | Description | Gravité | Mitigation | Statut |
-|--------|-------------|---------|------------|--------|
-| **Injection SQL** | Paramètres non validés | **Critique** | Requêtes paramétrées (Supabase client), validation regex stricte `/^[a-zA-Z0-9\s]+$/` sur param `q`, prepared statements | ✅ Implémenté |
-| **TRUNCATE non protégé** | RLS ne bloque pas TRUNCATE | **Élevé** | `revoke truncate on tables from authenticated`, migration `20261130010500_restrict_public_table_acl_defaults.sql` | ✅ Implémenté |
-| **Suppression Cascade Accidentelle** | Suppression école cascade élèves/cours | **Moyen** | FK `on delete restrict` sur tables critiques, `on delete cascade` seulement où métier l'exige | ✅ Implémenté |
+## 5. État des risques et portes de sortie
 
-### 2.5 API et Validation
+| Risque | État de traitement | Porte de sortie |
+|---|---|---|
+| Rôles plateforme et scolaires confondus | Correctif et tests versionnés dans les commits récents | Revue Auth/RLS et contrôle Production |
+| Accès legacy hors tenant | Audit documenté, endpoints legacy encore signalés dans #159 | Migrer les clients, tester, déprécier après validation |
+| Migrations Production en écart | Écarts documentés dans #157 | Réconciliation relue, sauvegarde et autorisation avant application |
+| Photos et documents privés | Helpers et migrations présents dans le dépôt | Vérifier policies, bucket, objets et accès réels |
+| Contrôle d'entitlements incomplet | Service et tables en cours de développement | Couverture de tous les points d'entrée et tests par état/rôle |
+| Support plateforme | Aucun accès transversal implicite selon docs/ADMIN_ROLES.md | Toute exception nécessite le flux audité #243 |
+| Confidentialité et conservation | Inventaire préliminaire, validations compétentes à obtenir | Clôturer les actions de #227 |
+| Incident / restauration | Procédures documentées, exercice réel non attesté | Revue à blanc et test de restauration autorisés |
 
-| Menace | Description | Gravité | Mitigation | Statut |
-|--------|-------------|---------|------------|--------|
-| **Validation Insuffisante** | Paramètres non typés/bornés | **Élevé** | Types TypeScript stricts, Zod implicite via validation manuelle regex/bornes, `validText`, `isValidEmailAddress`, UUID regex | ✅ Implémenté |
-| **Rate Limiting By-Pass** | Contournement par headers | **Moyen** | `getClientIp` via `x-forwarded-for` / `x-real-ip`, fenêtre glissante Redis-like en mémoire | ✅ Implémenté |
-| **Open Redirect** | `next` paramètre non validé | **Moyen** | `safeNext` rejette URLs absolues/relatives protocole, whitelist chemins internes | ✅ Implémenté |
+## 6. Revue humaine requise
 
-### 2.6 Mobile PWA / Expo
+Les éléments suivants ne sont pas considérés comme approuvés tant qu'une preuve datée n'est pas ajoutée :
 
-| Menace | Description | Gravité | Mitigation | Statut |
-|--------|-------------|---------|------------|--------|
-| **Stockage Token Insecure** | AsyncStorage non chiffré | **Moyen** | SecureStore pour tokens (mobile), HttpOnly cookies (web) | ✅ Implémenté |
-| **Offline Queue Tampering** | Modification file IndexedDB | **Moyen** | Queue sérialisée, uid unique, sync idempotente (upsert), serveur rejette doublons | ✅ Implémenté |
-| **Cert Pinning Manquant** | MITM sur API mobile | **Moyen** | Expo gère TLS, Preload HSTS, TODO: pinning natif | ⚠️ Partiel |
+| Point | Relecteur attendu | État |
+|---|---|---|
+| Migrations et policies RLS Production | Mainteneur / relecteur technique autorisé | À réaliser |
+| Auth, rôles et service role | Mainteneur / relecteur sécurité | À réaliser |
+| Storage, photos et documents | Mainteneur / relecteur sécurité | À réaliser |
+| Threat model et risques résiduels | Mainteneur | À valider |
+| Confidentialité et conservation | Conseil compétent / responsable données | À valider séparément dans #227 |
 
----
+## 7. Procédure de vérification
 
-## 3. Gestion des Secrets et Dépendances
-
-### 3.1 Secrets
-| Secret | Stockage | Rotation | Audit |
-|--------|----------|----------|-------|
-| `SUPABASE_SERVICE_ROLE_KEY` | ENV server-only (non commit) | Non automatisé | Non loggué |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ENV / build | Non | Publique par design |
-| `SUPABASE_URL` | ENV | Non | Non sensible |
-| `AUTH_ACCOUNT_REDIRECT_URL` | ENV | Non | Validé HTTPS + path `/auth/complete` |
-
-### 3.2 Dépendances (npm audit high/critical)
-- **Web** : 0 vulnérabilités high/critical (audit CI)
-- **Mobile** : 0 vulnérabilités high/critical (audit CI)
-- **PWA** : Pas de dépendances npm (vanilla JS)
-
----
-
-## 4. Scénarios de Test de Sécurité (CI)
-
-| Scénario | Test | Localisation |
-|----------|------|--------------|
-| Isolation cross-tenant | User school A ne peut pas lire school B | `tests/multi-tenant-isolation.test.ts` |
-| IDOR API | GET `/api/schools/school-a/...` avec token school-b → 403 | Idem |
-| RLS Teacher | Teacher ne voit que ses cours/élèves | `tests/tenant-scan.test.ts` |
-| Elévation Privilèges | User role=teacher ne peut pas POST finance | `tests/school-permissions.test.ts` (205 tests) |
-| Rate Limiting | >60 req/min → 429 | `tests/rate-limit.test.ts` |
-| Open Redirect | `next=https://evil.com` → rejeté | `tests/redirect.test.ts` |
-| Injection SQL | `q=' OR 1=1--` → 400 | Tests manuels + regex validation |
-| TRUNCATE Blocked | Authenticated ne peut pas TRUNCATE | Migration `20261130010500_...` + test Postgres |
-
----
-
-## 5. Classification des Risques et Corrections
-
-| ID | Risque | Gravité | Correction | Retest | Statut |
-|----|--------|---------|------------|--------|--------|
-| SEC-01 | Bucket `student-photos` public | **Critique** | Migration bucket privé `student-photos` + URLs signées | ✅ Tests passent | ✅ Fait (#162) |
-| SEC-02 | TRUNCATE droits excessifs | **Critique** | Migration `20261130010500_restrict_public_table_acl_defaults.sql` | ✅ Tests passent | ✅ Fait (#260) |
-| SEC-03 | Upload sans antivirus | **Moyen** | Intégrer ClamAV ou Supabase Storage hooked scan | TODO | ⏳ TODO |
-| SEC-04 | Certificate pinning mobile | **Moyen** | Config Expo `ios.config.xml` / `android.config.xml` pinning | TODO | ⏳ TODO |
-| SEC-05 | Pas de WAF edge | **Faible** | Vercel WAF rules + Supabase IP allowlist | TODO | ⏳ TODO |
-
----
-
-## 6. Preuves de Couverture (Tests Exécutés)
-
-```bash
-$ npm run test
-# 205 tests pass, 0 fail
-
-$ npm run lint
-# 0 errors, 0 warnings
-
-$ npm run typecheck
-# 0 errors
-
-$ npm run build
-# Build successful
-```
-
-**Couverture sécurité validée par tests :**
-- ✅ RBAC Matrix (positif + négatif par rôle)
-- ✅ Isolation multi-tenant (2 écoles, 6 rôles)
-- ✅ RLS Policies (tenant isolation, teacher scope)
-- ✅ Rate limiting (web + mobile)
-- ✅ Input validation (email, UUID, montants, dates)
-- ✅ Auth flow (session, refresh, logout, invite)
-- ✅ Audit logging (INSERT/UPDATE/DELETE + LINK_ACCOUNT)
-- ✅ Redirect safety (open redirect prevention)
-- ✅ CSV injection prevention
-- ✅ Postgres privileges (TRUNCATE blocked)
-
----
-
-## 7. Revue Humaine Requise (Points Sensibles)
-
-| Point | Description | Relecteur | Date |
-|-------|-------------|-----------|------|
-| Migrations RLS Production | Appliquer sur `univia` avec backup | Mainteneur | TBD |
-| Bucket `student-photos` | Migration privé + URLs signées | Mainteneur | TBD |
-| Service Role Key | Rotation, audit accès | Mainteneur | TBD |
-| Threat Model Validé | Confirmation architecture | Mainteneur | TBD |
-
----
+1. Lire AGENTS.md, CONTRIBUTING.md et les instructions locales applicables.
+2. Examiner le diff et les migrations sur une branche dédiée.
+3. Exécuter les tests de la CI avec données synthétiques et mocks.
+4. Vérifier chaque endpoint concerné, y compris les appels directs et les refus.
+5. Faire relire les changements Auth/RLS/Storage/SQL avant merge.
+6. Pour Production : inventaire strictement en lecture seule d'abord. Toute mutation exige autorisation écrite explicite, sauvegarde vérifiée, plan d'exécution/retour et revue humaine.
+7. Documenter séparément les preuves CI, les observations Production et les points non vérifiés.
 
 ## 8. Conclusion
 
-**Posture de sécurité actuelle** : **Solide** — Architecture defense-in-depth (RLS + API guards + Audit + Rate limiting + Validation) implémentée et testée.
-
-**Risques résiduels acceptés** :
-- SEC-03 : Scan antivirus upload (mitigé par MIME types + taille limitée)
-- SEC-04 : Certificate pinning mobile (Expo gère TLS, pinning natif optionnel)
-- SEC-05 : WAF edge (Vercel + Supabase offrent protections de base)
-
-**Action requise avant pilote Production** :
-1. Revue humaine des migrations et RLS sur projet `univia` (backup vérifié)
-2. Rotation clé `SUPABASE_SERVICE_ROLE_KEY` et audit accès
-3. Validation threat model par mainteneur
-
----
-
-**Document généré automatiquement** — Complété par revue humaine avant mise en production.
+La présence de protections dans le code est une base de travail, pas une attestation de sécurité opérationnelle. À la date de cette version, le rapport est préliminaire ; les vérifications Production, les revues humaines et plusieurs portes de sortie restent ouvertes. Ne pas qualifier la posture générale de « sécurisée » ou « certifiée » avant obtention de ces preuves.
