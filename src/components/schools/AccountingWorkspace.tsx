@@ -177,7 +177,7 @@ export default function AccountingWorkspace({ slug }: { slug: string }) {
           <h2 className={styles.panelTitle}>Enregistrer un règlement</h2>
           <p className={styles.hint}>La recherche utilise uniquement les informations nécessaires au rapprochement des frais de scolarité.</p>
           <form onSubmit={lookup} className={styles.manager} style={{ marginTop: 16 }}>
-            <label className={styles.field}>Nom ou matricule de l'étudiant
+            <label className={styles.field}>Nom ou matricule de l&apos;étudiant
               <input className={styles.input} minLength={2} maxLength={80} required value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nom, prénom ou matricule" />
             </label>
             <div className={styles.actions}>
@@ -208,7 +208,7 @@ export default function AccountingWorkspace({ slug }: { slug: string }) {
                   {selectedStudent.fees.map((fee) => <option key={fee.id} value={fee.id}>{fee.libelle} · {fee.annee_scolaire} · {MONEY(fee.montant_gnf)}</option>)}
                 </select>
               </label>
-              {!selectedStudent.fees.length ? <p className={styles.error}>Aucun frais n'est défini pour la classe de cet étudiant.</p> : null}
+              {!selectedStudent.fees.length ? <p className={styles.error}>Aucun frais n&apos;est défini pour la classe de cet étudiant.</p> : null}
               <label className={styles.field}>Montant reçu (GNF)
                 <input className={styles.input} required type="number" min={1} max={2147483647} step={1} value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} />
               </label>
