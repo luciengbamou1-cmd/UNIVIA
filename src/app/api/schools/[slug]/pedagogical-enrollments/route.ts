@@ -18,7 +18,7 @@ export async function GET(request: NextRequest, context: Context) {
   );
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const { access } = auth;
-  if (!roleCanAccess(access.role, "finance_read")) {
+  if (!roleCanAccess(access.role, "academic_read")) {
     return NextResponse.json({ error: "permission_academique_requise" }, { status: 403 });
   }
 
@@ -31,15 +31,24 @@ export async function GET(request: NextRequest, context: Context) {
   const semesterId = params.get("semester_id");
   const status = params.get("status");
 
-  if (adminEnrollmentId && !UUID.test(adminEnrollmentId)) return NextResponse.json({ error: "inscription_admin_invalide" }, { status: 400 });
+  if (!adminEnrollmentId || !UUID.test(adminEnrollmentId)) return NextResponse.json({ error: "inscription_admin_invalide" }, { status: 400 });
   if (ueId && !UUID.test(ueId)) return NextResponse.json({ error: "ue_invalide" }, { status: 400 });
   if (semesterId && !UUID.test(semesterId)) return NextResponse.json({ error: "semestre_invalide" }, { status: 400 });
   if (status && !PED_STATUS.has(status)) return NextResponse.json({ error: "statut_invalide" }, { status: 400 });
 
   const supabase = access.supabase;
+  const { data: parentEnrollment, error: parentError } = await supabase
+    .from("administrative_enrollments")
+    .select("id")
+    .eq("id", adminEnrollmentId)
+    .eq("school_id", access.school.id)
+    .maybeSingle();
+  if (parentError) return NextResponse.json({ error: "erreur_base" }, { status: 500 });
+  if (!parentEnrollment) return NextResponse.json({ error: "inscription_introuvable" }, { status: 404 });
+
   let query = supabase.from("pedagogical_enrollments")
     .select("id,administrative_enrollment_id,ue_id,semester_id,status,enrolled_at,validated_at,grade,credits_earned,teacher_validator_id,created_at")
-    .eq("administrative_enrollment_id", adminEnrollmentId ?? "");
+    .eq("administrative_enrollment_id", parentEnrollment.id);
   if (ueId) query = query.eq("ue_id", ueId);
   if (semesterId) query = query.eq("semester_id", semesterId);
   if (status) query = query.eq("status", status);
@@ -62,7 +71,7 @@ export async function POST(request: NextRequest, context: Context) {
   );
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const { access } = auth;
-  if (!roleCanAccess(access.role, "finance_write")) {
+  if (!roleCanAccess(access.role, "academic_write")) {
     return NextResponse.json({ error: "permission_academique_requise" }, { status: 403 });
   }
 
@@ -87,12 +96,37 @@ export async function POST(request: NextRequest, context: Context) {
 
   const supabase = access.supabase;
   const [{ data: adminEnrollment, error: adminError }, { data: ue, error: ueError }, { data: sem, error: semError }] = await Promise.all([
-    supabase.from("administrative_enrollments").select("id").eq("id", administrative_enrollment_id).eq("school_id", access.school.id).maybeSingle(),
-    supabase.from("ues").select("id").eq("id", ue_id).maybeSingle(),
-    supabase.from("semesters").select("id").eq("id", semester_id).maybeSingle(),
+    supabase.from("administrative_enrollments")
+      .select("id,school_id,program_id,academic_year_id,curriculum_version_id")
+      .eq("id", administrative_enrollment_id)
+      .eq("school_id", access.school.id)
+      .maybeSingle(),
+    supabase.from("ues").select("id,curriculum_version_id,semester_id")
+      .eq("id", ue_id)
+      .maybeSingle(),
+    supabase.from("semesters").select("id,academic_year_id")
+      .eq("id", semester_id)
+      .maybeSingle(),
   ]);
   if (adminError || ueError || semError) return NextResponse.json({ error: "erreur_base" }, { status: 500 });
   if (!adminEnrollment || !ue || !sem) return NextResponse.json({ error: "ressource_introuvable" }, { status: 404 });
+
+  const { data: curriculum, error: curriculumError } = await supabase
+    .from("curriculum_versions")
+    .select("id,program_id,academic_year_id")
+    .eq("id", adminEnrollment.curriculum_version_id)
+    .eq("program_id", adminEnrollment.program_id)
+    .eq("academic_year_id", adminEnrollment.academic_year_id)
+    .maybeSingle();
+  if (curriculumError) return NextResponse.json({ error: "erreur_base" }, { status: 500 });
+  if (
+    !curriculum ||
+    ue.curriculum_version_id !== adminEnrollment.curriculum_version_id ||
+    ue.semester_id !== semester_id ||
+    sem.academic_year_id !== adminEnrollment.academic_year_id
+  ) {
+    return NextResponse.json({ error: "liaison_academique_incoherente" }, { status: 422 });
+  }
 
   const { data, error } = await supabase.from("pedagogical_enrollments").insert({
     administrative_enrollment_id,
