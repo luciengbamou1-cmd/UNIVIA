@@ -5,44 +5,44 @@ import styles from "./FAQ.module.css";
 
 const faqs = [
   {
+    question: "À quoi sert UNIVIA ?",
+    answer:
+      "UNIVIA est un outil destiné aux établissements d’enseignement pour organiser les dossiers étudiants, le pointage QR et la consultation des présences. Le MVP pilote n’est pas un ERP universitaire complet.",
+  },
+  {
     question: "Comment fonctionne le pointage QR ?",
     answer:
-      "Chaque élève possède une carte physique avec un code QR unique. L'agent de pointage utilise le scanner (PWA dans le navigateur ou application mobile Android) pour lire le QR. Le serveur identifie l'élève, détermine le cours actif selon sa classe et l'horaire, puis l'agent confirme le pointage. La présence est enregistrée avec horodatage précis (fuseau Conakry) et protection anti-doublon.",
+      "Un agent autorisé scanne une carte associée à un dossier étudiant. Le serveur vérifie le contexte de l’établissement, le dossier, le cours et les doublons. Un QR code identifie un dossier ; il ne constitue pas une preuve d’identité physique.",
   },
   {
-    question: "Faut-il une connexion Internet permanente ?",
+    question: "Le pointage hors ligne est-il disponible ?",
     answer:
-      "Non. Le scanner fonctionne hors ligne. Les pointages sont stockés localement dans une file persistante (IndexedDB) avec l'état « EN ATTENTE ». Dès le retour de la connexion, la synchronisation s'effectue automatiquement. Le serveur confirme chaque pointage (ok, doublon, ou erreur). Un pointage hors ligne n'est jamais considéré comme validé tant que le serveur n'a pas répondu.",
+      "Le scanner dispose d’une file locale et affiche un état d’attente lorsqu’il ne peut pas obtenir de confirmation serveur. La liaison des éléments hors ligne à leur compte et établissement d’origine ainsi que les scénarios de changement de compte restent à finaliser. Un scan en attente ne doit jamais être présenté comme une présence validée.",
   },
   {
-    question: "Qui peut consulter les présences ?",
+    question: "Qui peut accéder aux données d’un établissement ?",
     answer:
-      "Seuls les comptes authentifiés avec le rôle `admin` (direction, personnel administratif, comptables) ont accès au dashboard. Les agents de pointage accèdent uniquement à l'interface de scan. Les élèves et parents n'ont pas d'application dédiée — ils pointent uniquement via leur carte QR physique.",
+      "L’accès scolaire repose sur un compte authentifié, un membership actif dans l’établissement et les permissions associées. Les comptes plateforme et scolaires sont séparés. Les droits précis dépendent de la version et du périmètre validés.",
   },
   {
-    question: "Comment récupérer les statistiques de présence ?",
+    question: "Quels modules sont couverts par le pilote ?",
     answer:
-      "Le dashboard propose des indicateurs en temps réel (effectif, présents, scans, cours prévus) et des vues filtrées par date, classe, cours et élève. Les exports CSV sont disponibles pour les présences, absences, frais de scolarité et comptabilité. L'impression directe des registres et listes d'absences est intégrée (mise en page dédiée).",
+      "Le cadrage initial vise le socle établissement, les dossiers étudiants, les référentiels utiles, le pointage QR et les rapports essentiels. Les admissions complètes, les portails étudiants/parents, les évaluations LMD avancées, la comptabilité générale et la paie avancée sont post-MVP ou hors périmètre initial.",
   },
   {
-    question: "Peut-on utiliser UNIVIA dans différents types d'établissements ?",
+    question: "Peut-on demander une démonstration depuis ce site ?",
     answer:
-      "Oui. Le modèle de données prend en charge les niveaux : maternelle, primaire, collège, lycée, université. Les classes ont des options (sections, séries, parcours/année) et départements (université). Le système s'adapte aux écoles, collèges, lycées et établissements d'enseignement supérieur en Guinée.",
+      "Pas pour le moment. Aucun formulaire de démonstration ni accès public à un tenant de test n’est proposé sur ce site. Le tenant de démonstration existant doit être audité avant tout usage ; aucun identifiant de démonstration n’est publié.",
   },
   {
-    question: "Comment obtenir une démonstration ?",
+    question: "UNIVIA est-il certifié conforme ou audité en sécurité ?",
     answer:
-      "Accédez à l'espace direction via la page de connexion. Un jeu de test 24/7 (classe `[TEST UNIQUEMENT] VerifyCheck — disponibilité 24/7`, 3 élèves fictifs, cours 00:00–23:59 tous les jours) est disponible après migration de la base. Ce jeu de test est réservé au rôle `dev` et n'est pas visible par les comptes `admin` standards.",
+      "Aucune certification juridique ou attestation indépendante de sécurité n’est revendiquée ici. Les contrôles de code, les migrations, les permissions et les paramètres réellement déployés doivent être vérifiés avant un pilote sur des données réelles.",
   },
   {
-    question: "Les données des élèves sont-elles protégées ?",
+    question: "L’application mobile est-elle prête pour tous les rôles ?",
     answer:
-      "Oui. Minimisation des données collectées (pas de photos). QR code non prévisible. Authentification par session cookie sécurisée. Row Level Security (RLS) sur toutes les tables PostgreSQL. Clés `service_role` uniquement côté serveur. Journal d'audit append-only. Aucune donnée sensible de paiement stockée. Conformité aux bonnes pratiques pour données de mineurs.",
-  },
-  {
-    question: "Quelle est la différence entre la PWA et l'application mobile ?",
-    answer:
-      "La PWA (Scanner) s'installe depuis le navigateur, utilise la caméra via `BarcodeDetector` natif (fallback `html5-qrcode`), fonctionne hors ligne avec IndexedDB. L'application mobile (React Native/Expo) utilise le scan natif, même file hors ligne, synchronisation au premier plan. Les deux partagent la même API et la même file de synchronisation.",
+      "Le client mobile est centré sur le pointage. Il ne constitue pas un portail mobile complet pour la direction, les enseignants, les étudiants ou les parents. Les parcours mobile et la synchronisation hors ligne restent soumis à des tests et validations.",
   },
 ];
 
