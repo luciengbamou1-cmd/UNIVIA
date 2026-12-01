@@ -12,6 +12,9 @@ Fichiers et contrats consultés sur la branche `main` :
 - `.gitignore`
 - `.github/workflows/ci.yml`
 - `tests/school-members-link.test.ts`
+- `src/app/api/schools/[slug]/members/link/route.ts`
+- `src/lib/auth-user-lookup.ts`
+- `tests/auth-user-lookup.test.ts`
 
 Vérifications GitHub :
 - branche `chore/univia-giga-review-2026-12-01`
@@ -36,6 +39,11 @@ Ce périmètre ne constitue **pas** une inspection exhaustive de toutes les rout
 - 14 blocs de tests distincts restent dans ce fichier.
 - Aucune assertion unique n'a été supprimée : la déduplication compare le corps complet des tests, indépendamment de leur intitulé.
 
+### Recherche de comptes Auth
+- Extraction de la recherche par email dans `src/lib/auth-user-lookup.ts`.
+- Parcours des pages successives jusqu'à trouver le compte ou atteindre la dernière page.
+- Ajout de tests synthétiques pour les résultats en première page, page suivante, absence, email vide et erreur de lecture.
+
 ### Livraison Git
 - La branche de travail a été avancée sans force-push depuis son ancêtre jusqu'au `main` courant, puis complétée par ce commit.
 - Aucun historique n'a été réécrit.
@@ -45,6 +53,9 @@ Ce périmètre ne constitue **pas** une inspection exhaustive de toutes les rout
 ## 4. CI et validation
 
 Le workflow `.github/workflows/ci.yml` déclenche la CI sur les Pull Requests ciblant `main`. Il définit les jobs de dépendances, typecheck, lint, tests, build et validation E2E.
+
+**Tests ajoutés, mais non exécutés localement dans cette session :**
+- `tests/auth-user-lookup.test.ts` couvre la pagination et les erreurs du lecteur de pages.
 
 **Non exécuté dans cette session :**
 - `npm ci`
