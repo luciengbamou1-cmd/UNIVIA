@@ -25,7 +25,8 @@ async function schoolScopedPath(path: string, token: string | null): Promise<str
     "/api/dashboard",
   ];
   const pathname = path.split(/[?#]/, 1)[0];
-  if (!routes.includes(pathname) || !token) return path;
+  if (!routes.includes(pathname)) return path;
+  if (!token) return null;
 
   if (!contextResolved || contextToken !== token) {
     contextToken = token;
