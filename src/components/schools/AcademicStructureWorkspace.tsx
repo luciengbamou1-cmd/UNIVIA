@@ -202,9 +202,12 @@ export default function AcademicStructureWorkspace({ slug }: { slug: string }) {
 
   useEffect(() => {
     if (!yearId) {
-      setSemesters([]);
-      setRules([]);
-      return;
+      const timer = window.setTimeout(() => {
+        setSemesters([]);
+        setRules([]);
+        setSemesterId("");
+      }, 0);
+      return () => window.clearTimeout(timer);
     }
     let cancelled = false;
     const loadYearData = async () => {
@@ -245,9 +248,15 @@ export default function AcademicStructureWorkspace({ slug }: { slug: string }) {
   }, [get, yearId]);
 
   useEffect(() => {
-    if (!programId) { setVersions([]); setVersionId(""); return; }
+    if (!programId) {
+      const timer = window.setTimeout(() => {
+        setVersions([]);
+        setVersionId("");
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
     let cancelled = false;
-    setLoadingVersions(true);
+    const loadingTimer = window.setTimeout(() => setLoadingVersions(true), 0);
     void get<CurriculumVersion>(`/curriculum-versions?program_id=${encodeURIComponent(programId)}`, "curriculum_versions")
       .then((rows) => {
         if (!cancelled) {
@@ -257,18 +266,27 @@ export default function AcademicStructureWorkspace({ slug }: { slug: string }) {
       })
       .catch((cause) => { if (!cancelled) setError(cause instanceof Error ? cause.message : "Versions indisponibles."); })
       .finally(() => { if (!cancelled) setLoadingVersions(false); });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      window.clearTimeout(loadingTimer);
+    };
   }, [get, programId]);
 
   useEffect(() => {
-    if (!versionId) { setUes([]); return; }
+    if (!versionId) {
+      const timer = window.setTimeout(() => setUes([]), 0);
+      return () => window.clearTimeout(timer);
+    }
     let cancelled = false;
-    setLoadingUes(true);
+    const loadingTimer = window.setTimeout(() => setLoadingUes(true), 0);
     void get<UE>(`/ues?curriculum_version_id=${encodeURIComponent(versionId)}`, "ues")
       .then((rows) => { if (!cancelled) setUes(rows); })
       .catch((cause) => { if (!cancelled) setError(cause instanceof Error ? cause.message : "UE indisponibles."); })
       .finally(() => { if (!cancelled) setLoadingUes(false); });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      window.clearTimeout(loadingTimer);
+    };
   }, [get, versionId]);
 
   const facultyOptions = useMemo(() => faculties.filter((item) => item.is_active), [faculties]);
