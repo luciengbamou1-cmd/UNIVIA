@@ -105,6 +105,17 @@ export async function POST(request: NextRequest, context: Context) {
     message: null,
   });
 
+  await access.supabase.rpc("send_notification", {
+    p_user_id: access.userId,
+    p_template_code: "support.ticket.created",
+    p_data: { reference: data.reference, status: data.status },
+    p_channels: ["in_app"],
+    p_priority: "normal",
+    p_school_id: access.school.id,
+    p_action_url: `/${slug}/support`,
+    p_action_label: "Voir le support",
+  });
+
   const response = NextResponse.json({ ticket: data }, { status: 201 });
   if (access.session) setSessionCookies(response, access.session);
   return response;

@@ -115,6 +115,17 @@ export async function POST(request: NextRequest, context: Context) {
     message: null,
   });
 
+  await auth.access.supabase.rpc("send_notification", {
+    p_user_id: auth.access.userId,
+    p_template_code: "support.incident.created",
+    p_data: { reference: data.reference, severity: data.severity },
+    p_channels: ["in_app"],
+    p_priority: "high",
+    p_school_id: auth.access.school.id,
+    p_action_url: `/${slug}/support`,
+    p_action_label: "Voir l'incident",
+  });
+
   const response = NextResponse.json({ incident: data }, { status: 201 });
   if (auth.access.session) setSessionCookies(response, auth.access.session);
   return response;

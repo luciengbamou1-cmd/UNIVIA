@@ -60,7 +60,7 @@ export async function PATCH(request: NextRequest, context: Context) {
 
   const { data: ticket, error: ticketError } = await access.supabase
     .from("support_tickets")
-    .select("id,school_id,owner_id,status,reference")
+    .select("id,school_id,owner_id,requester_id,status,reference")
     .eq("school_id", access.school.id)
     .eq("id", id)
     .maybeSingle();
@@ -107,6 +107,22 @@ export async function PATCH(request: NextRequest, context: Context) {
     from_status: ticket.status,
     to_status: nextStatus,
     message: null,
+  });
+
+  await access.supabase.rpc("send_notification", {
+    p_user_id: ticket.requester_id ?? access.userId,
+    p_template_code: "support.ticket.status_changed",
+    p_data: {
+      reference: ticket.reference,
+      status: nextStatus,
+      from_status: ticket.status,
+      to_status: nextStatus,
+    },
+    p_channels: ["in_app"],
+    p_priority: "normal",
+    p_school_id: access.school.id,
+    p_action_url: `/${slug}/support`,
+    p_action_label: "Voir le ticket",
   });
 
   const response = NextResponse.json({ ticket: data });
