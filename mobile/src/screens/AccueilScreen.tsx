@@ -206,6 +206,16 @@ const s = StyleSheet.create({
   sectionTitle: { color: theme.ink, fontSize: 16, fontWeight: "800" },
   sectionMeta: { color: theme.inkSoft, fontSize: 11 },
   loader: { marginTop: 20 },
+  quarantineNotice: {
+    color: theme.warnInk,
+    backgroundColor: theme.paper,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: theme.line,
+    padding: 12,
+    fontSize: 13,
+    lineHeight: 19,
+  },
   empty: {
     padding: 20,
     borderRadius: 12,
