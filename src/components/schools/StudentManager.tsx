@@ -10,30 +10,39 @@ type Student = {
   prenom: string | null;
   code_qr: string;
   classe_id: string;
-  email: string | null;
-  telephone: string | null;
+  email?: string | null;
+  telephone?: string | null;
+  archived_at?: string | null;
   created_at: string;
 };
+type StatusFilter = "active" | "archived";
+
+const PAGE_SIZE = 25;
 
 async function requestJson<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error((body as { error?: string }).error ?? "erreur");
+  if (!response.ok) {
+    const code = (body as { error?: string }).error ?? "erreur";
+    const labels: Record<string, string> = {
+      classe_invalide: "La classe sélectionnée n'appartient pas à cet établissement.",
+      champs_invalides: "Vérifiez les champs saisis.",
+      matricule_duplique: "Ce matricule existe déjà.",
+      creation_impossible: "La fiche élève n'a pas pu être créée.",
+      parametre_invalide: "La recherche contient des caractères non autorisés.",
+      pagination_invalide: "La page demandée est invalide.",
+      permission_scolarite_requise: "Votre rôle ne permet pas de consulter ces dossiers.",
+      trop_de_requetes: "Trop de demandes. Réessayez dans une minute.",
+      erreur_base: "Les dossiers ne sont pas disponibles pour le moment.",
+    };
+    throw new Error(labels[code] ?? "Une erreur est survenue. Vérifiez les informations et réessayez.");
+  }
   return body as T;
-}
-
-function errorLabel(code: string): string {
-  const labels: Record<string, string> = {
-    classe_invalide: "La classe sélectionnée n'appartient pas à cet établissement.",
-    champs_invalides: "Vérifie les champs saisis.",
-    matricule_duplique: "Ce matricule existe déjà.",
-    creation_impossible: "La fiche élève n'a pas pu être créée.",
-    trop_de_requetes: "Trop de demandes. Réessaie dans une minute.",
-  };
-  return labels[code] ?? "Une erreur est survenue. Vérifie les informations et réessaie.";
 }
 
 export default function StudentManager({ slug, classes }: { slug: string; classes: ClassItem[] }) {
   const [students, setStudents] = useState<Student[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
   const [nom, setNom] = useState("");
   const [prenom, setPrenom] = useState("");
   const [classeId, setClasseId] = useState("");
@@ -42,39 +51,44 @@ export default function StudentManager({ slug, classes }: { slug: string; classe
   const [codeQr, setCodeQr] = useState("");
   const [query, setQuery] = useState("");
   const [classFilter, setClassFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   const className = useMemo(() => new Map(classes.map((item) => [item.id, item.nom])), [classes]);
-  const filteredStudents = useMemo(() => {
-    const term = query.trim().toLocaleLowerCase("fr");
-    return students.filter((student) => {
-      const fullName = [student.prenom, student.nom].filter(Boolean).join(" ").toLocaleLowerCase("fr");
-      const matchesQuery = !term || [fullName, student.code_qr, student.email ?? "", student.telephone ?? ""]
-        .some((value) => value.toLocaleLowerCase("fr").includes(term));
-      const matchesClass = classFilter === "all" || student.classe_id === classFilter;
-      return matchesQuery && matchesClass;
-    });
-  }, [students, query, classFilter]);
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const load = useCallback(async () => {
+    setLoading(true);
     setError("");
     try {
-      const result = await requestJson<{ students: Student[] }>(
-        await fetch(`/api/schools/${encodeURIComponent(slug)}/students?page=1&perPage=100`, {
+      const params = new URLSearchParams({
+        page: String(page),
+        perPage: String(PAGE_SIZE),
+      });
+      if (query.trim()) params.set("q", query.trim());
+      if (classFilter !== "all") params.set("classe", classFilter);
+      if (statusFilter === "archived") params.set("archived", "1");
+
+      const result = await requestJson<{ students: Student[]; total: number; page: number }>(
+        await fetch(`/api/schools/${encodeURIComponent(slug)}/students?${params.toString()}`, {
           credentials: "same-origin",
           cache: "no-store",
         })
       );
       setStudents(result.students);
+      setTotal(result.total);
     } catch (cause) {
-      setError(errorLabel(cause instanceof Error ? cause.message : "erreur_base"));
+      setError(cause instanceof Error ? cause.message : "Impossible de charger les dossiers.");
+    } finally {
+      setLoading(false);
     }
-  }, [slug]);
+  }, [slug, page, query, classFilter, statusFilter]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => { void load(); }, 0);
+    const timer = window.setTimeout(() => { void load(); }, 180);
     return () => window.clearTimeout(timer);
   }, [load]);
 
@@ -102,10 +116,13 @@ export default function StudentManager({ slug, classes }: { slug: string; classe
       setEmail("");
       setTelephone("");
       setCodeQr("");
-      setNotice("Fiche élève créée.");
+      setPage(1);
+      setQuery("");
+      setStatusFilter("active");
+      setNotice("Fiche étudiant créée.");
       await load();
     } catch (cause) {
-      setError(errorLabel(cause instanceof Error ? cause.message : "creation_impossible"));
+      setError(cause instanceof Error ? cause.message : "La création a échoué.");
     } finally {
       setBusy(false);
     }
@@ -117,7 +134,7 @@ export default function StudentManager({ slug, classes }: { slug: string; classe
         <div className={styles.pagination}>
           <div>
             <h2 className={styles.panelTitle}>Ajouter un étudiant</h2>
-            <p className={styles.hint}>Les fiches et matricules sont limités à cet établissement.</p>
+            <p className={styles.hint}>Les fiches et matricules sont rattachés à cet établissement.</p>
           </div>
           <span className={styles.muted}>Nouveau dossier</span>
         </div>
@@ -158,34 +175,44 @@ export default function StudentManager({ slug, classes }: { slug: string; classe
       <div className={styles.manager}>
         <div className={styles.pagination}>
           <div>
-            <h2 className={styles.panelTitle}>Liste des étudiants</h2>
-            <p className={styles.hint}>{students.length} fiche(s) chargée(s), jusqu'à 100 dossiers actifs.</p>
+            <h2 className={styles.panelTitle}>Répertoire des étudiants</h2>
+            <p className={styles.hint}>{total.toLocaleString("fr-FR")} dossier(s) correspondant(s).</p>
           </div>
-          <button className={styles.buttonSecondary} type="button" onClick={() => void load()}>Actualiser</button>
+          <button className={styles.buttonSecondary} type="button" onClick={() => void load()} disabled={loading}>Actualiser</button>
         </div>
 
         <div className={styles.toolbar}>
           <label className={styles.field}>
             Rechercher
-            <input className={styles.input} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nom, matricule, e-mail ou téléphone" />
+            <input
+              className={styles.input}
+              value={query}
+              onChange={(event) => { setQuery(event.target.value); setPage(1); }}
+              placeholder="Nom, prénom ou matricule"
+            />
           </label>
           <label className={styles.field}>
             Classe
-            <select className={styles.select} value={classFilter} onChange={(event) => setClassFilter(event.target.value)}>
+            <select className={styles.select} value={classFilter} onChange={(event) => { setClassFilter(event.target.value); setPage(1); }}>
               <option value="all">Toutes les classes</option>
               {classes.map((item) => <option key={item.id} value={item.id}>{item.nom}</option>)}
             </select>
           </label>
-          <span className={styles.muted}>{filteredStudents.length} résultat(s)</span>
+          <label className={styles.field}>
+            Statut
+            <select className={styles.select} value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value as StatusFilter); setPage(1); }}>
+              <option value="active">Actifs</option>
+              <option value="archived">Archivés</option>
+            </select>
+          </label>
         </div>
 
+        {error ? <p className={styles.error} role="alert">{error}</p> : null}
         <div className={styles.tableWrap}>
           <table className={styles.table}>
-            <thead>
-              <tr><th>Étudiant</th><th>Classe</th><th>Matricule QR</th><th>Contact</th></tr>
-            </thead>
+            <thead><tr><th>Étudiant</th><th>Classe</th><th>Matricule QR</th><th>Contact</th><th>État</th></tr></thead>
             <tbody>
-              {filteredStudents.map((student) => {
+              {students.map((student) => {
                 const fullName = [student.prenom, student.nom].filter(Boolean).join(" ");
                 const initials = [student.prenom?.[0], student.nom[0]].filter(Boolean).join("").toUpperCase();
                 return (
@@ -199,16 +226,25 @@ export default function StudentManager({ slug, classes }: { slug: string; classe
                     <td>{className.get(student.classe_id) ?? "—"}</td>
                     <td><span className={styles.muted}>{student.code_qr}</span></td>
                     <td>{student.telephone ?? student.email ?? "—"}</td>
+                    <td><span className={statusFilter === "archived" ? styles.status : styles.statusSuccess}>{statusFilter === "archived" ? "Archivé" : "Actif"}</span></td>
                   </tr>
                 );
               })}
-              {!filteredStudents.length ? (
-                <tr><td colSpan={4} className={styles.empty}>Aucun étudiant ne correspond à cette sélection.</td></tr>
+              {!loading && !students.length ? (
+                <tr><td colSpan={5} className={styles.empty}>Aucun dossier ne correspond à cette sélection.</td></tr>
               ) : null}
             </tbody>
           </table>
         </div>
-        <p className={styles.hint}>La recherche et le filtre s'appliquent aux 100 premières fiches chargées. La modification et l'archivage ne sont pas encore exposés dans cette interface.</p>
+        {loading ? <p className={styles.hint}>Chargement du répertoire…</p> : null}
+        <div className={styles.pagination}>
+          <span className={styles.hint}>Page {page} sur {totalPages} · {PAGE_SIZE} lignes maximum par page</span>
+          <div className={styles.actions}>
+            <button className={styles.buttonSecondary} type="button" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page <= 1 || loading}>Précédent</button>
+            <button className={styles.buttonSecondary} type="button" onClick={() => setPage((value) => Math.min(totalPages, value + 1))} disabled={page >= totalPages || loading}>Suivant</button>
+          </div>
+        </div>
+        <p className={styles.hint}>La consultation des dossiers archivés est disponible. La modification et l'archivage ne sont pas encore exposés dans cette interface.</p>
       </div>
     </section>
   );
