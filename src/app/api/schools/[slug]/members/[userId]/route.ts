@@ -2,17 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { REFRESH_COOKIE, requestAccessToken, setSessionCookies } from "@/lib/auth";
 import { resolveSchoolAccess } from "@/lib/school-access";
 import { createSupabaseAdmin } from "@/lib/supabase-admin";
+import { canAssignSchoolMemberRole, canManageSchoolMembers } from "@/lib/school-membership-policy";
 
 type Context = { params: Promise<{ slug: string; userId: string }> };
-type MemberRole = "director" | "admin" | "accountant" | "registrar" | "teacher";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function canAssign(actorRole: string, targetRole: unknown): targetRole is MemberRole {
-  if (!["director", "admin", "accountant", "registrar", "teacher"].includes(String(targetRole))) return false;
-  if (actorRole === "director") return targetRole !== "director";
-  if (actorRole === "admin") return ["accountant", "registrar", "teacher"].includes(String(targetRole));
-  return false;
-}
 
 export async function PATCH(request: NextRequest, context: Context) {
   const { slug, userId } = await context.params;
@@ -25,7 +18,7 @@ export async function PATCH(request: NextRequest, context: Context) {
   );
   if (!access.ok) return NextResponse.json({ error: access.error }, { status: access.status });
   const actor = access.access;
-  if (!["director", "admin"].includes(actor.role)) {
+  if (!canManageSchoolMembers(actor.role)) {
     return NextResponse.json({ error: "permission_gestion_equipe_requise" }, { status: 403 });
   }
   if (actor.userId === userId) return NextResponse.json({ error: "modification_propre_compte_interdite" }, { status: 409 });
@@ -41,7 +34,7 @@ export async function PATCH(request: NextRequest, context: Context) {
   if (body.role === undefined && body.status === undefined && body.teacher_id === undefined) {
     return NextResponse.json({ error: "aucune_modification" }, { status: 400 });
   }
-  if (body.role !== undefined && !canAssign(actor.role, body.role)) {
+  if (body.role !== undefined && !canAssignSchoolMemberRole(actor.role, body.role)) {
     return NextResponse.json({ error: "role_non_autorise" }, { status: 403 });
   }
   if (body.status !== undefined && body.status !== "active" && body.status !== "suspended") {
