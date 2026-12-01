@@ -22,18 +22,18 @@ test("platform navigation destinations all resolve to real App Router pages", ()
 
 test("platform routes share a server-side DEV-only layout guard", () => {
   const layout = readFileSync("src/app/platform/layout.tsx", "utf8");
-  assert.match(layout, /resolveSignedInAccount/);
-  assert.match(layout, /if \(!account\) redirect\\("/login"\\)/);
-  assert.match(layout, /account\\.role !== "dev"/);
-  assert.match(layout, /redirect\\(accountHome\\(account\\)\\)/);
+  assert.ok(layout.includes("resolveSignedInAccount"));
+  assert.ok(layout.includes('if (!account) redirect("/login")'));
+  assert.ok(layout.includes('account.role !== "dev"'));
+  assert.ok(layout.includes("redirect(accountHome(account))"));
 });
 
 test("platform shell uses the shared navigation and accessible current-page semantics", () => {
   const shell = readFileSync("src/components/platform/PlatformShell.tsx", "utf8");
-  assert.match(shell, /getPlatformNavigation\\(\\)/);
-  assert.match(shell, /getCurrentPlatformNavigationItem\\(pathname\\)/);
-  assert.match(shell, /aria-label="Navigation Super Admin"/);
-  assert.match(shell, /aria-current=\\{item\\.href === current\\.href \\? "page" : undefined\\}/);
+  assert.ok(shell.includes("getPlatformNavigation()"));
+  assert.ok(shell.includes("getCurrentPlatformNavigationItem(pathname)"));
+  assert.ok(shell.includes('aria-label="Navigation Super Admin"'));
+  assert.ok(shell.includes('aria-current={item.href === current.href ? "page" : undefined}'));
 });
 
 test("platform active-route matching does not let the overview steal nested routes", () => {
