@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync("src/app/api/schools/[slug]/students/import/route.ts", "utf8");
+const ui = readFileSync("src/components/schools/StudentImport.tsx", "utf8");
+const page = readFileSync("src/app/[slug]/students/page.tsx", "utf8");
 
 test("tenant student import resolves membership and checks academic_write", () => {
   assert.match(source, /resolveSchoolAccess/);
@@ -30,4 +32,18 @@ test("import has a bounded batch size and rejects duplicate codes before insert"
   assert.match(source, /MAX_ROWS\s*=\s*500/);
   assert.match(source, /doublon_dans_le_fichier/);
   assert.match(source, /matricule_deja_existant/);
+});
+
+test("tenant student page uses the new import interface, not the legacy dashboard API", () => {
+  assert.match(page, /<StudentImport/);
+  assert.match(ui, /\/students\/import/);
+  assert.doesNotMatch(ui, /\/api\/students\/import/);
+});
+
+test("CSV UI requires server preview before an explicit confirmation", () => {
+  assert.match(ui, /mode:\s*"preview"/);
+  assert.match(ui, /Confirmer l’import/);
+  assert.match(ui, /accept="\.csv,text\/csv"/);
+  assert.match(ui, /rapport-import-eleves\.csv/);
+  assert.match(ui, /rapport-erreurs-import-eleves\.csv/);
 });
