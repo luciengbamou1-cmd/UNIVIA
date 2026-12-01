@@ -1,7 +1,7 @@
 # UNIVIA — Audit de migration des API opérationnelles legacy
 
 **Issue :** #159  
-**Snapshot du code :** `main` — `ba02cfd850a5cf585adaece2cbc3f5551eb26e8f` — 1 décembre 2026  
+**Snapshot du code :** `main` — `9a84435ee8b406d2718e94fcf5637121b859ac37` — 1 décembre 2026  
 **Inventaire complémentaire :** `docs/INVENTORY_API_ROUTES.md`.
 
 > Ce document remplace les anciens nombres « 23 legacy / 35 tenant-scoped » et le taux « 41 % ». Ces mesures mélangeaient route handlers et opérations HTTP, omettaient les routes ajoutées depuis le 30 novembre et ne distinguaient pas les API partagées des API opérationnelles scolaires. Aucun pourcentage global n'est publié : les routes ne sont pas strictement équivalentes une à une.
@@ -10,13 +10,13 @@
 
 | Groupe | Modules de route | Interprétation |
 |---|---:|---|
-| Tous les handlers `src/app/api/**/route.ts` | 98 | Fichiers de handlers, pas nombre de verbes HTTP |
-| Tenant-scoped `/api/schools/{slug}` | 40 | Résolution explicite d'un membership et filtrage tenant à vérifier handler par handler |
+| Tous les handlers `src/app/api/**/route.ts` | 105 | Fichiers de handlers, pas nombre de verbes HTTP |
+| Tenant-scoped `/api/schools/{slug}` | 42 | Résolution explicite d'un membership et filtrage tenant à vérifier handler par handler |
 | Plateforme `/api/platform` | 6 | Métadonnées plateforme, séparées des données scolaires |
 | API opérationnelles historiques listées ci-dessous | 26 | Routes historiques à migrer, déprécier ou justifier |
-| Autres routes partagées/publiques/post-MVP | 26 | Auth, admin, admissions, notifications, entitlements, activité |
+| Autres routes partagées/publiques/post-MVP | 31 | Auth, admin, admissions, notifications, entitlements, activité |
 
-Les 40 modules tenant-scoped ne remplacent pas automatiquement les 26 modules opérationnels historiques. Les chemins détail/export/import et les clients appelants doivent être comparés explicitement.
+Les 42 modules tenant-scoped ne remplacent pas automatiquement les 26 modules opérationnels historiques. Les chemins détail/export/import et les clients appelants doivent être comparés explicitement.
 
 ## 2. Correspondance des routes opérationnelles
 
@@ -33,8 +33,8 @@ Les 40 modules tenant-scoped ne remplacent pas automatiquement les 26 modules op
 | `/api/courses/{id}` | — | À migrer : pas de handler tenant-scoped item update/delete |
 | `/api/dashboard` | `/api/schools/{slug}/overview` | Partiel : overview tenant présent ; DashboardClient historique encore legacy |
 | `/api/dashboard/export` | — | À migrer : pas d'équivalent direct identifié |
-| `/api/scan/context` | `/api/schools/{slug}/scan/context` | Mapping client présent ; fail-closed dans PR #267, en attente de merge |
-| `/api/scan` | `/api/schools/{slug}/scan` | Mapping client présent ; fail-closed dans PR #267, en attente de merge |
+| `/api/scan/context` | `/api/schools/{slug}/scan/context` | Mapping client présent ; fail-closed dans PR #267, fusionnée |
+| `/api/scan` | `/api/schools/{slug}/scan` | Mapping client présent ; fail-closed dans PR #267, fusionnée |
 | `/api/scolarite` | `/api/schools/{slug}/school-life` | Présent côté tenant ; mapping fonctionnel à valider |
 | `/api/scolarite/frais` | `/api/schools/{slug}/school-life/fees` | Présent côté tenant ; décision finance/scolarité #190 requise |
 | `/api/scolarite/reglement` | `/api/schools/{slug}/accounting/payments` | Mapping possible, mais les responsabilités/écritures doivent être validées |
@@ -42,7 +42,7 @@ Les 40 modules tenant-scoped ne remplacent pas automatiquement les 26 modules op
 | `/api/scolarite/export` | — | À migrer : export complet scolarité tenant non identifié |
 | `/api/students` | `/api/schools/{slug}/students` | Présent côté tenant ; UI principale tenant utilise la route |
 | `/api/students/{id}` | — | À migrer : pas de handler tenant-scoped item update/archive |
-| `/api/students/import` | `/api/schools/{slug}/students/import` | Proposé par PR #268 ; UI CSV tenant en cours de validation |
+| `/api/students/import` | `/api/schools/{slug}/students/import` | Endpoint tenant-scoped livré par PR #268 fusionnée (`9ef3679`) ; prévisualisation, reprise et rapport d'erreurs restent à valider (#222) |
 | `/api/teachers` | `/api/schools/{slug}/teachers` | Collection tenant présente ; parcours CRUD à compléter |
 | `/api/teachers/{id}` | — | À migrer : update item tenant non identifié |
 | `/api/teachers/{id}/activities` | `/api/schools/{slug}/teachers/{teacherId}/activities` | Présent côté tenant ; tests par rôle à compléter |
@@ -111,6 +111,8 @@ Les 40 modules tenant-scoped ne remplacent pas automatiquement les 26 modules op
 - `/schools/{slug}/school-life/fees/route.ts`
 - `/schools/{slug}/school-life/route.ts`
 - `/schools/{slug}/semesters/route.ts`
+- `/schools/{slug}/settings/route.ts`
+- `/schools/{slug}/students/import/route.ts`
 - `/schools/{slug}/students/route.ts`
 - `/schools/{slug}/subscription/invoices/[invoiceId]/route.ts`
 - `/schools/{slug}/subscription/invoices/route.ts`
@@ -129,6 +131,7 @@ Ces modules ne doivent pas être comptés comme API scolaires legacy à migrer m
 - Admissions candidat : `/api/admissions/*` ; endpoints présents, workflow candidat complet post-MVP selon #144.
 - Abonnements et permissions : `/api/entitlements/*`, `/api/platform/plans/*`, `/api/schools/{slug}/subscription/*`.
 - Notifications : `/api/notifications/*` et `/api/admissions/candidates/me/notifications`.
+- Support et accès temporaires : `/api/support/requests/*` et `/api/support/grants/*` (5 modules ; UI opérationnelle et exercice réel non attestés).
 
 ## 6. Cartographie des clients
 
@@ -136,9 +139,9 @@ Ces modules ne doivent pas être comptés comme API scolaires legacy à migrer m
 |---|---|
 | Dashboard historique | Le composant historique appelle encore plusieurs API non tenant-scoped ; migration progressive requise |
 | Espaces `/[slug]` | Les pages étudiants, classes, présences, QR, scolarité et comptabilité utilisent des handlers tenant-scoped, mais les opérations CRUD et droits fins ne sont pas toutes complètes |
-| Scanner PWA | Le client résout le contexte via `/api/auth/context` et mappe les appels vers les handlers tenant-scoped ; le refus sans slug valide est proposé dans PR #267 |
-| Mobile Expo | Le helper mappe les routes scanner vers le tenant ; le refus sans token/slug est proposé dans PR #267 |
-| Import étudiant | L'ancienne UI du dashboard appelle encore `/api/students/import` ; le nouveau workspace tenant reçoit une UI CSV et un endpoint dans PR #268 |
+| Scanner PWA | Le client résout le contexte via `/api/auth/context` et mappe les appels vers les handlers tenant-scoped ; le refus sans slug est livré par PR #267 fusionnée. Les tests sur appareils et réseau restent à faire (#215, #219) |
+| Mobile Expo | Le helper mappe les routes scanner vers le tenant ; le refus sans token/slug est livré par PR #267 fusionnée. Files hors ligne/single identity et essai sur appareil restent à vérifier (#216, #219) |
+| Import étudiant | L'ancienne route `/api/students/import` demeure ; l'endpoint tenant `/api/schools/{slug}/students/import` est fusionné dans PR #268. La prévisualisation, les reprises et le rapport d'erreurs restent à valider (#222) |
 
 ## 7. Plan de migration
 
