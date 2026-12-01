@@ -38,6 +38,30 @@ jobs:
         run: npm ci --legacy-peer-deps
         working-directory: mobile
 
+      - name: Verify all cross-spawn lock entries are patched
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const checks = [
+            { file: "package-lock.json", allowed: new Set(["7.1.0"]) },
+            { file: "mobile/package-lock.json", allowed: new Set(["6.0.7", "7.1.0"]) },
+          ];
+          for (const check of checks) {
+            const lock = JSON.parse(fs.readFileSync(check.file, "utf8"));
+            const entries = Object.entries(lock.packages ?? {}).filter(([path]) =>
+              path.split("/").at(-1) === "cross-spawn"
+            );
+            const unexpected = entries.filter(([, pkg]) => !check.allowed.has(pkg.version));
+            if (entries.length === 0 || unexpected.length > 0) {
+              throw new Error(
+                check.file + " contains unpatched cross-spawn versions: " +
+                JSON.stringify(unexpected.map(([path, pkg]) => ({ path, version: pkg.version })))
+              );
+            }
+          }
+          console.log("Root and mobile lockfiles contain only patched cross-spawn releases.");
+          NODE
+
       - name: Verify Metro uses patched image-size 1.x
         working-directory: mobile
         run: |
