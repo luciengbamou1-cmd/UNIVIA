@@ -314,3 +314,92 @@
 @media (prefers-reduced-motion: reduce) {
   .sidebar, .navItem { transition: none; }
 }
+
+.searchButton {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--univia-border);
+  border-radius: 9px;
+  background: #fff;
+  color: #526477;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.searchButton:hover { border-color: var(--univia-border-strong); background: #F8FAFC; color: var(--univia-navy); }
+.searchButton kbd, .searchDialog kbd {
+  padding: 2px 5px;
+  border: 1px solid var(--univia-border);
+  border-radius: 5px;
+  background: #F8FAFC;
+  color: var(--univia-ink-muted);
+  font: inherit;
+  font-size: 9px;
+}
+.searchBackdrop {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: rgba(14, 30, 49, .38);
+}
+.searchDialog {
+  position: fixed;
+  z-index: 81;
+  top: min(18vh, 150px);
+  left: 50%;
+  width: min(560px, calc(100vw - 28px));
+  max-height: min(70vh, 560px);
+  overflow: hidden;
+  transform: translateX(-50%);
+  border: 1px solid var(--univia-border);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 22px 70px rgba(12, 32, 55, .22);
+}
+.searchDialogInput {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 15px 17px;
+  border-bottom: 1px solid var(--univia-border);
+  color: var(--univia-ink-muted);
+}
+.searchDialogInput input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--univia-ink);
+  font: inherit;
+  font-size: 14px;
+}
+.searchResults { max-height: 360px; overflow-y: auto; padding: 7px; }
+.searchResult {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 42px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  color: #344A63;
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.searchResult:hover { background: #F2F6FA; color: var(--univia-navy); text-decoration: none; }
+.searchEmpty { margin: 0; padding: 22px 14px; color: var(--univia-ink-muted); font-size: 12px; text-align: center; }
+.searchFooter { margin: 0; padding: 10px 16px; border-top: 1px solid var(--univia-border); color: var(--univia-ink-muted); font-size: 10px; }
+@media (max-width: 600px) {
+  .searchButton { width: 36px; justify-content: center; padding: 0; }
+  .searchButton span, .searchButton kbd { display: none; }
+  .searchDialog { top: 8vh; }
+}
