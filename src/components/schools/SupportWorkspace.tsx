@@ -185,11 +185,6 @@ export default function SupportWorkspace({ slug, canManage }: Props) {
   }
 
   return (
-    <div style={{ display: "grid", gap: 16 }}>
-      {error ? <p role="alert" style={{ margin: 0, color: "#9c3f32" }}>{error}</p> : null}
-      {notice ? <p role="status" style={{ margin: 0, color: "#24634b" }}>{notice}</p> : null}
-
-      <section style={{ display: "gr  return (
     <div className={styles.manager}>
       {error ? <p role="alert" className={styles.error}>{error}</p> : null}
       {notice ? <p role="status" className={styles.success}>{notice}</p> : null}
