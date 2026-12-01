@@ -188,7 +188,7 @@ export default function AcademicStructureManager({
     <section className={styles.manager} aria-label="Structure académique">
       <header>
         <h2 className={styles.panelTitle}>Structure pédagogique</h2>
-        <p className={styles.hint}>Créez les classes, ajoutez les enseignants puis organisez les cours de l'établissement.</p>
+        <p className={styles.hint}>Créez les classes, ajoutez les enseignants puis organisez les cours de l&apos;établissement.</p>
       </header>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
       {notice ? <p className={styles.success} role="status">{notice}</p> : null}
@@ -248,7 +248,7 @@ export default function AcademicStructureManager({
         <div className={styles.pagination}>
           <div>
             <h3 className={styles.panelTitle}>Créer un cours</h3>
-            <p className={styles.hint}>Les conflits de classe, d'enseignant et de salle sont vérifiés par le serveur.</p>
+            <p className={styles.hint}>Les conflits de classe, d&apos;enseignant et de salle sont vérifiés par le serveur.</p>
           </div>
         </div>
         <form onSubmit={createCourse} className={styles.formGrid} style={{ marginTop: 14 }}>
