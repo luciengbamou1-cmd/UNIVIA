@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { getSchoolNavigation, isSchoolNavigationItemActive } from "@/lib/school-navigation";
+import {
+  getSchoolNavigation,
+  getSchoolNavigationSections,
+  isSchoolNavigationItemActive,
+} from "@/lib/school-navigation";
 import type { SchoolRole } from "@/lib/school-permissions";
 import styles from "./SchoolShell.module.css";
 
@@ -15,6 +19,20 @@ type Props = {
   email: string | null;
 };
 
+type NavigationIconName =
+  | "dashboard"
+  | "students"
+  | "classes"
+  | "attendance"
+  | "cards"
+  | "school-life"
+  | "accounting"
+  | "support"
+  | "team"
+  | "reports"
+  | "settings"
+  | "menu";
+
 const ROLE_LABEL: Record<SchoolRole, string> = {
   director: "Directeur",
   admin: "Administrateur",
@@ -23,13 +41,70 @@ const ROLE_LABEL: Record<SchoolRole, string> = {
   teacher: "Enseignant",
 };
 
+function NavigationIcon({ name }: { name: NavigationIconName }) {
+  const common = {
+    width: 18,
+    height: 18,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true as const,
+  };
+
+  switch (name) {
+    case "dashboard":
+      return <svg {...common}><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="11" width="7" height="10" rx="1.5"/><rect x="3" y="14" width="8" height="7" rx="1.5"/></svg>;
+    case "students":
+      return <svg {...common}><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5V20M17 8h4m-2-2v4"/></svg>;
+    case "classes":
+      return <svg {...common}><path d="M4 21V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v15M2 21h20M9 8h1m4 0h1M9 12h1m4 0h1M10 21v-5h4v5"/></svg>;
+    case "attendance":
+      return <svg {...common}><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4m8-4v4M3 10h18m-11 5 2 2 4-4"/></svg>;
+    case "cards":
+      return <svg {...common}><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h4v4H7zM15 8h2m-2 4h2M7 16h10"/></svg>;
+    case "school-life":
+      return <svg {...common}><path d="m3 9 9-5 9 5-9 5-9-5Z"/><path d="M7 12v5c3 2.5 7 2.5 10 0v-5m5-3v7"/></svg>;
+    case "accounting":
+      return <svg {...common}><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-13 5h4"/></svg>;
+    case "support":
+      return <svg {...common}><path d="M4 13v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="12" width="4" height="7" rx="2"/><rect x="17" y="12" width="4" height="7" rx="2"/><path d="M17 20h-5"/></svg>;
+    case "team":
+      return <svg {...common}><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1m1-12a3 3 0 0 1 0 6m2 1a4 4 0 0 1 3 4v1"/></svg>;
+    case "reports":
+      return <svg {...common}><path d="M4 20V4m0 16h17M8 16l4-5 3 2 5-7"/></svg>;
+    case "settings":
+      return <svg {...common}><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z"/></svg>;
+    case "menu":
+      return <svg {...common}><path d="M4 6h16M4 12h16M4 18h16"/></svg>;
+  }
+}
+
+function itemIcon(href: string): NavigationIconName {
+  if (href.endsWith("/dashboard")) return "dashboard";
+  if (href.endsWith("/students")) return "students";
+  if (href.endsWith("/classes")) return "classes";
+  if (href.endsWith("/attendance")) return "attendance";
+  if (href.endsWith("/qr-cards")) return "cards";
+  if (href.endsWith("/school-life")) return "school-life";
+  if (href.endsWith("/accounting")) return "accounting";
+  if (href.endsWith("/team")) return "team";
+  if (href.endsWith("/reports")) return "reports";
+  if (href.endsWith("/settings")) return "settings";
+  return "support";
+}
+
 export default function SchoolShell({ children, schoolName, slug, role, email }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const navigation = getSchoolNavigation(slug, role);
+  const sections = getSchoolNavigationSections(slug, role);
   const current = navigation.find((item) => isSchoolNavigationItemActive(pathname, item.href)) ?? navigation[0];
 
   async function handleLogout() {
@@ -53,12 +128,26 @@ export default function SchoolShell({ children, schoolName, slug, role, email }:
 
   return (
     <div className={styles.shell}>
-      <aside className={styles.sidebar}>
-        <Link href={`/${slug}/dashboard`} className={styles.brand} aria-label="Accueil UNIVIA">
+      {mobileNavOpen ? (
+        <button
+          type="button"
+          className={styles.mobileBackdrop}
+          aria-label="Fermer le menu de navigation"
+          onClick={() => setMobileNavOpen(false)}
+        />
+      ) : null}
+
+      <aside className={mobileNavOpen ? `${styles.sidebar} ${styles.sidebarOpen}` : styles.sidebar}>
+        <Link
+          href={`/${slug}/dashboard`}
+          className={styles.brand}
+          aria-label="Accueil UNIVIA"
+          onClick={() => setMobileNavOpen(false)}
+        >
           <span className={styles.brandMark} aria-hidden="true">U</span>
           <span className={styles.brandCopy}>
             <strong>UNIVIA</strong>
-            <small>GESTION SCOLAIRE</small>
+            <small>GESTION UNIVERSITAIRE</small>
           </span>
         </Link>
 
@@ -69,17 +158,25 @@ export default function SchoolShell({ children, schoolName, slug, role, email }:
         </div>
 
         <nav className={styles.navigation} aria-label="Navigation de l’établissement">
-          <span className={styles.navHeading}>Espace de travail</span>
-          {navigation.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={item.href === current.href ? styles.navItem + " " + styles.navItemActive : styles.navItem}
-              aria-current={item.href === current.href ? "page" : undefined}
-            >
-              <span className={styles.navIndicator} aria-hidden="true" />
-              {item.label}
-            </Link>
+          {sections.map((section) => (
+            <div className={styles.navSection} key={section.label}>
+              <span className={styles.navHeading}>{section.label}</span>
+              {section.items.map((item) => {
+                const active = isSchoolNavigationItemActive(pathname, item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={active ? `${styles.navItem} ${styles.navItemActive}` : styles.navItem}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setMobileNavOpen(false)}
+                  >
+                    <span className={styles.navIcon}><NavigationIcon name={itemIcon(item.href)} /></span>
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
           ))}
         </nav>
 
@@ -92,12 +189,23 @@ export default function SchoolShell({ children, schoolName, slug, role, email }:
 
       <div className={styles.main}>
         <header className={styles.topbar}>
-          <div className={styles.breadcrumb}>
-            <span>UNIVIA</span>
-            <span aria-hidden="true">/</span>
-            <strong>{schoolName}</strong>
-            <span aria-hidden="true">/</span>
-            <strong>{current.label}</strong>
+          <div className={styles.topbarLeft}>
+            <button
+              type="button"
+              className={styles.mobileMenuButton}
+              aria-label={mobileNavOpen ? "Fermer le menu" : "Ouvrir le menu"}
+              aria-expanded={mobileNavOpen}
+              onClick={() => setMobileNavOpen((open) => !open)}
+            >
+              <NavigationIcon name="menu" />
+            </button>
+            <div className={styles.breadcrumb} aria-label="Fil d'Ariane">
+              <span>UNIVIA</span>
+              <span aria-hidden="true">/</span>
+              <strong>{schoolName}</strong>
+              <span aria-hidden="true">/</span>
+              <strong aria-current="page">{current.label}</strong>
+            </div>
           </div>
           <div className={styles.topbarRight}>
             <div className={styles.sessionIdentity}>
