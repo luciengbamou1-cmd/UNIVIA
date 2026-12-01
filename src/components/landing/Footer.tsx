@@ -28,7 +28,7 @@ export default function Footer() {
               <span className={styles.logoText}>UNIVIA</span>
             </Link>
             <p className={styles.tagline}>
-              Système intelligent de gestion des présences scolaires par QR code.
+              Outil de suivi des présences et de gestion opérationnelle pour les établissements d’enseignement.
             </p>
             <p className={styles.location}>
               Conakry, Guinée
@@ -43,8 +43,6 @@ export default function Footer() {
               <li><Link href="#accueil" className={styles.navLink}>Accueil</Link></li>
               <li><Link href="#fonctionnalites" className={styles.navLink}>Fonctionnalités</Link></li>
               <li><Link href="#comment-ca-marche" className={styles.navLink}>Comment ça marche</Link></li>
-              <li><Link href="#applications" className={styles.navLink}>Applications</Link></li>
-              <li><Link href="#videos" className={styles.navLink}>Démonstration</Link></li>
               <li><Link href="#faq" className={styles.navLink}>FAQ</Link></li>
             </ul>
           </nav>
@@ -54,22 +52,20 @@ export default function Footer() {
               Accès
             </h3>
             <ul className={styles.navList}>
-              <li><Link href="/login" className={styles.navLink}>Espace direction</Link></li>
-              <li><Link href="/login" className={styles.navLink}>Scanner PWA</Link></li>
-              <li><Link href="/login" className={styles.navLink}>Application mobile</Link></li>
+              <li><Link href="/login" className={styles.navLink}>Connexion des utilisateurs autorisés</Link></li>
             </ul>
           </nav>
 
           <div className={styles.contact}>
             <h3 className={styles.navTitle}>
-              Contact
+              Marché initial
             </h3>
             <address className={styles.address}>
               <p className={styles.contactItem}>
                 <span className={styles.contactLabel}>Guinée</span>
               </p>
               <p className={styles.contactItem}>
-                <span className={styles.contactLabel}>Conakry</span>
+                <span className={styles.contactLabel}>Prospection prioritaire : Conakry</span>
               </p>
             </address>
           </div>
@@ -80,7 +76,7 @@ export default function Footer() {
             &copy; {currentYear} UNIVIA. Tous droits réservés.
           </p>
           <p className={styles.legal}>
-            Système de gestion des présences scolaires par QR code — Conakry, Guinée
+            Périmètre pilote à valider — Guinée
           </p>
         </div>
       </div>
