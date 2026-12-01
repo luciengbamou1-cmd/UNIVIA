@@ -169,7 +169,29 @@
 .breadcrumb strong:last-child { color: #34465A; font-weight: 700; }
 .breadcrumb strong:not(:last-child) { color: #718096; font-weight: 550; }
 
-.topbarRight { display: flex; align-items: center; gap: 16px; }
+.topbarRight { display: flex; align-items: center; gap: 14px; }
+.notificationButton {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  border: 1px solid var(--univia-border);
+  border-radius: 9px;
+  background: #fff;
+  color: #526477;
+  text-decoration: none;
+}
+.notificationButton:hover {
+  border-color: var(--univia-border-strong);
+  background: #F6F8FA;
+  color: var(--univia-navy);
+  text-decoration: none;
+}
+.notificationButton:focus-visible {
+  outline: 2px solid var(--univia-blue);
+  outline-offset: 2px;
+}
 .sessionIdentity { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .avatar {
   display: grid;
