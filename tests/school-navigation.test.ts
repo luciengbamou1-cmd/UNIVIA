@@ -1,32 +1,81 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import { getSchoolNavigation, isSchoolNavigationItemActive } from "../src/lib/school-navigation.ts";
 
-test("school navigation uses distinct routes rather than anchors on one page", () => {
-  const director = getSchoolNavigation("ucao", "director");
-  assert.deepEqual(
-    director.filter((item) => ["Élèves", "Classes & cours", "Présences", "Cartes QR"].includes(item.label))
-      .map((item) => item.href),
-    ["/ucao/students", "/ucao/classes", "/ucao/attendance", "/ucao/qr-cards"]
-  );
-  assert.ok(director.every((item) => !item.href.includes("#")));
+const slug = "ucao";
+const roles = ["director", "admin", "accountant", "registrar", "teacher"] as const;
+
+function routeFile(href: string): string {
+  const prefix = "/" + slug + "/";
+  assert.ok(href.startsWith(prefix), "school navigation must remain inside the resolved slug");
+  const route = href.slice(prefix.length);
+  assert.ok(route.length > 0 && !route.includes("#"));
+  return "src/app/[slug]/" + route + "/page.tsx";
+}
+
+test("every school navigation destination is a real App Router page for each role", () => {
+  for (const role of roles) {
+    const navigation = getSchoolNavigation(slug, role);
+    assert.ok(navigation.length > 0, role + " must have a landing destination");
+    assert.equal(new Set(navigation.map((item) => item.href)).size, navigation.length, role + " has duplicate routes");
+
+    for (const item of navigation) {
+      assert.equal(item.href.includes("#"), false, role + " navigation must not simulate pages with anchors");
+      const file = routeFile(item.href);
+      assert.ok(existsSync(file), role + " destination " + item.href + " is missing " + file);
+    }
+  }
 });
 
-test("school navigation respects each role's capabilities", () => {
-  const accountant = getSchoolNavigation("ucao", "accountant");
+test("school navigation respects role capabilities", () => {
+  const accountant = getSchoolNavigation(slug, "accountant");
   assert.deepEqual(accountant.map((item) => item.label), ["Vue générale", "Comptabilité", "Rapports"]);
 
-  const registrar = getSchoolNavigation("ucao", "registrar");
+  const registrar = getSchoolNavigation(slug, "registrar");
   assert.ok(registrar.some((item) => item.label === "Cartes QR"));
   assert.ok(registrar.some((item) => item.label === "Élèves"));
   assert.ok(!registrar.some((item) => item.label === "Personnel"));
 
-  const teacher = getSchoolNavigation("ucao", "teacher");
+  const teacher = getSchoolNavigation(slug, "teacher");
   assert.deepEqual(teacher.map((item) => item.label), ["Vue générale", "Mon espace pédagogique"]);
 });
 
-test("navigation highlights a page and its nested routes without hash state", () => {
+test("every school page resolves the requested membership and enforces server-side role rules", () => {
+  const routePaths = new Set(
+    roles.flatMap((role) => getSchoolNavigation(slug, role).map((item) => item.href))
+  );
+
+  for (const href of routePaths) {
+    const source = readFileSync(routeFile(href), "utf8");
+    assert.match(source, /resolveSchoolAccess/, href + " must resolve the requested tenant on the server");
+    assert.match(source, /if\s*\(!result\.ok\)/, href + " must deny missing or invalid membership");
+    assert.match(source, /redirect\(|notFound\(/, href + " must have a deliberate denied/not-found path");
+  }
+
+  assert.match(
+    readFileSync("src/app/[slug]/accounting/page.tsx", "utf8"),
+    /roleCanAccess\(access\.role,\s*"finance_read"\)/
+  );
+  for (const href of ["/" + slug + "/students", "/" + slug + "/classes", "/" + slug + "/qr-cards"]) {
+    assert.match(readFileSync(routeFile(href), "utf8"), /academic_write/);
+  }
+  assert.match(
+    readFileSync("src/app/[slug]/attendance/page.tsx", "utf8"),
+    /teacher_workspace/
+  );
+});
+
+test("school shell exposes accessible route navigation and current page state", () => {
+  const shell = readFileSync("src/components/schools/SchoolShell.tsx", "utf8");
+  assert.match(shell, /aria-label="Navigation de l’établissement"/);
+  assert.match(shell, /aria-current=\{item\.href === current\.href \? "page" : undefined\}/);
+  assert.match(shell, /getSchoolNavigation\(slug, role\)/);
+});
+
+test("navigation highlights an exact page and its nested routes only", () => {
   assert.equal(isSchoolNavigationItemActive("/ucao/students", "/ucao/students"), true);
   assert.equal(isSchoolNavigationItemActive("/ucao/students/new", "/ucao/students"), true);
   assert.equal(isSchoolNavigationItemActive("/ucao/attendance", "/ucao/students"), false);
+  assert.equal(isSchoolNavigationItemActive("/autre/students", "/ucao/students"), false);
 });
