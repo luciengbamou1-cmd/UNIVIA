@@ -44,5 +44,4 @@ npm run dev            # serveur Next.js (API + dashboard)
 # scanner : http://localhost:3000/scanner/   (ou derrière le build)
 ```
 
-L'écran de connexion exige un compte admin Supabase Auth
-(`app_metadata.role = "admin"`).
+L'écran de connexion utilise Supabase Auth, puis le serveur résout le membership actif et le rôle du compte. Un compte sans établissement ou sans rôle autorisé pour le pointage ne peut pas accéder aux opérations du scanner.
