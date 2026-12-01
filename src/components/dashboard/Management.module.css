@@ -531,3 +531,25 @@
   .editorGrid { grid-template-columns: 1fr; }
   .panelHeader, .panelBody { padding: 13px; }
 }
+
+.categoryPreference {
+  display: grid;
+  gap: 5px;
+  padding: 10px 14px;
+  border-bottom: 1px solid #EDF1F5;
+}
+.categoryPreference:last-child { border-bottom: 0; }
+.categoryChannels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding-left: 4px;
+}
+.channelPreference {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--univia-ink-soft);
+  font-size: 10px;
+}
+.channelPreference input { width: 14px; height: 14px; accent-color: var(--univia-navy); }
