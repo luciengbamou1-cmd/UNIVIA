@@ -12,11 +12,37 @@ type Props = {
   email: string;
 };
 
+function PlatformIcon({ href }: { href: string }) {
+  const common = {
+    width: 18,
+    height: 18,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true as const,
+  };
+
+  if (href === "/platform/schools") {
+    return <svg {...common}><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="11" width="7" height="10" rx="1.5"/><rect x="3" y="14" width="8" height="7" rx="1.5"/></svg>;
+  }
+  if (href === "/platform/establishments") {
+    return <svg {...common}><path d="M3 21V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v15M2 21h20M8 8h2m4 0h2m-8 4h2m4 0h2"/></svg>;
+  }
+  if (href === "/platform/accounts") {
+    return <svg {...common}><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1m1-12h5m-2.5-2.5v5"/></svg>;
+  }
+  return <svg {...common}><path d="M4 19V5m0 14h16M7 15l4-5 3 2 5-7"/></svg>;
+}
+
 export default function PlatformShell({ children, fullName, email }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const navigation = getPlatformNavigation();
   const current = getCurrentPlatformNavigationItem(pathname);
@@ -43,39 +69,70 @@ export default function PlatformShell({ children, fullName, email }: Props) {
 
   return (
     <div className={styles.shell}>
-      <aside className={styles.sidebar}>
-        <div className={styles.brand}>
+      {mobileNavOpen ? (
+        <button
+          type="button"
+          className={styles.mobileBackdrop}
+          aria-label="Fermer le menu de navigation"
+          onClick={() => setMobileNavOpen(false)}
+        />
+      ) : null}
+
+      <aside className={mobileNavOpen ? `${styles.sidebar} ${styles.sidebarOpen}` : styles.sidebar}>
+        <Link href="/platform/schools" className={styles.brand} onClick={() => setMobileNavOpen(false)}>
           <span className={styles.brandMark} aria-hidden="true">U</span>
-          <span>
+          <span className={styles.brandCopy}>
             <span className={styles.brandName}>UNIVIA</span>
-            <span className={styles.brandCaption}>PLATFORM CONSOLE</span>
+            <span className={styles.brandCaption}>PLATFORM CONTROL</span>
           </span>
-        </div>
+        </Link>
+
         <nav className={styles.nav} aria-label="Navigation Super Admin">
           <span className={styles.navLabel}>Administration centrale</span>
-          {navigation.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={item.href === current.href ? styles.navItem + " " + styles.navItemActive : styles.navItem}
-              aria-current={item.href === current.href ? "page" : undefined}
-            >
-              {item.label}
-            </Link>
-          ))}
+          {navigation.map((item) => {
+            const active = item.href === current.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={active ? `${styles.navItem} ${styles.navItemActive}` : styles.navItem}
+                aria-current={active ? "page" : undefined}
+                onClick={() => setMobileNavOpen(false)}
+              >
+                <span className={styles.navIcon}><PlatformIcon href={item.href} /></span>
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
         </nav>
+
         <div className={styles.sidebarFooter}>
-          <div className={styles.accountLabel}>Compte connecté</div>
+          <div className={styles.accountLabel}>Compte plateforme</div>
           <div className={styles.accountName}>{fullName || "Super Administrateur"}</div>
           <div className={styles.accountEmail}>{email}</div>
           <span className={styles.roleTag}>SUPER ADMINISTRATEUR</span>
         </div>
       </aside>
+
       <div className={styles.main}>
         <header className={styles.topbar}>
-          <div className={styles.breadcrumb}>
-            UNIVIA <span aria-hidden="true">/</span>
-            <span className={styles.currentPage}>{current.label}</span>
+          <div className={styles.topbarLeft}>
+            <button
+              type="button"
+              className={styles.mobileMenuButton}
+              aria-label={mobileNavOpen ? "Fermer le menu" : "Ouvrir le menu"}
+              aria-expanded={mobileNavOpen}
+              onClick={() => setMobileNavOpen((open) => !open)}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <path d="M4 6h16M4 12h16M4 18h16"/>
+              </svg>
+            </button>
+            <div className={styles.breadcrumb} aria-label="Fil d'Ariane">
+              <span>UNIVIA</span>
+              <span aria-hidden="true">/</span>
+              <strong className={styles.currentPage} aria-current="page">{current.label}</strong>
+            </div>
           </div>
           <div className={styles.topActions}>
             <div className={styles.topProfile} aria-label="Compte connecté : Super Administrateur">
