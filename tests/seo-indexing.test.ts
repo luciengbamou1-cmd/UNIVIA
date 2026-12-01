@@ -52,7 +52,7 @@ test("the landing declares factual WebSite JSON-LD without invented statistics o
   const landing = read("src/components/landing/PublicLanding.tsx");
   assert.match(landing, /application\/ld\+json/);
   assert.match(landing, /"@type": "WebSite"/);
-  assert.match(landing, /"url": "https:\/\/univiaschool\.vercel\.app\//);
+  assert.match(landing, /url: "https:\/\/univiaschool\.vercel\.app\//);
   assert.doesNotMatch(landing, /aggregateRating|review|ratingValue|Mamadou Diallo/);
 });
 
