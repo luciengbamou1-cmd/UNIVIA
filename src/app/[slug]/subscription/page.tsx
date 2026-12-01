@@ -36,7 +36,7 @@ export default async function SchoolSubscriptionPage({ params }: { params: Promi
       <div className={styles.page}>
         <header className={styles.pageHeader}>
           <div className={styles.pageIntro}>
-            <p className={styles.eyebrow}>FACTURATION DE L'ÉTABLISSEMENT</p>
+            <p className={styles.eyebrow}>FACTURATION DE L&apos;ÉTABLISSEMENT</p>
             <h1 className={styles.title}>Abonnement</h1>
             <p className={styles.lead}>Consultez le forfait actif, les droits associés, les quotas et les factures récentes.</p>
           </div>
