@@ -17,7 +17,7 @@
 
 | Rôle | school_read | academic_read | academic_write | finance_read | finance_write | teacher_workspace | Accès plateforme |
 |---|---:|---:|---:|---:|---:|---|
-| `dev` | Non | Non | Non | Non | Non | Oui, API plateforme dédiée |
+| `dev` | Non | Non | Non | Non | Non | Non | Oui, API plateforme dédiée |
 | `director` | Oui* | Oui* | Oui* | Oui* | Oui* | Non | Non |
 | `admin` | Oui* | Oui* | Oui* | Oui* | Oui* | Non | Non |
 | `accountant` | Oui* | Non | Non | Oui* | Oui* | Non | Non |
