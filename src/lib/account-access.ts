@@ -2,6 +2,7 @@ import "server-only";
 
 import { createServerSupabase } from "@/lib/auth";
 import { accountHomePath } from "@/lib/redirect";
+import { resolveSchoolMembership } from "@/lib/school-membership-policy";
 
 export type SignedInRole = "admin" | "dev" | "director" | "accountant" | "registrar" | "teacher";
 export type SignedInAccount = {
@@ -45,10 +46,21 @@ export async function resolveSignedInAccount(
     .maybeSingle();
   if (platformRoleError) return null;
 
-  // DEV is a platform principal. Its access must not depend on tenant tables
-  // being migrated or on having a school membership.
-  if (platformRole?.role === "dev") {
-    if (platformRole.is_active !== true) return null;
+  const { data: membershipData, error: membershipError } = await supabase
+    .from("school_memberships")
+    .select("school_id,role,status,teacher_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  const resolution = resolveSchoolMembership({
+    platformRole: platformRole?.role ?? null,
+    platformRoleActive: platformRole?.is_active === true,
+    membership: membershipData ?? null,
+    membershipErrorCode: membershipError?.code ?? null,
+  });
+
+  // DEV remains a platform principal and never receives a school membership.
+  if (resolution.kind === "platform_dev") {
     return {
       user: { id: user.id, email: user.email ?? null },
       role: "dev",
@@ -58,39 +70,19 @@ export async function resolveSignedInAccount(
     };
   }
 
-  const { data: membership, error: membershipError } = await supabase
-    .from("school_memberships")
-    .select("school_id,role,status,teacher_id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  // A suspended membership is an explicit revocation, never a legacy admin fallback.
-  if (membership && membership.status !== "active") return null;
-
-  // Preserve legacy ADMIN access only when the tenant membership table is
-  // not yet installed. A transient Data API/permission error must fail closed.
-  if (membershipError) {
-    const missingMembershipTable = membershipError.code === "PGRST205" || membershipError.code === "42P01";
-    if (missingMembershipTable && platformRole?.is_active === true && platformRole.role === "admin") {
-      return {
-        user: { id: user.id, email: user.email ?? null },
-        role: "admin",
-        school: null,
-        teacherId: null,
-        session,
-      };
-    }
-    return null;
+  // Legacy ADMIN access is allowed only while the membership table is absent.
+  if (resolution.kind === "legacy_admin") {
+    return {
+      user: { id: user.id, email: user.email ?? null },
+      role: "admin",
+      school: null,
+      teacherId: null,
+      session,
+    };
   }
 
-  // Once the membership table exists, absence of a membership is a denial.
-  // The legacy ADMIN fallback above is limited to deployments where that
-  // table is genuinely absent.
-  if (!membership) return null;
-
-  if (!["director", "admin", "accountant", "registrar", "teacher"].includes(membership.role)) {
-    return null;
-  }
+  if (resolution.kind !== "school_member") return null;
+  const membership = resolution.membership;
 
   const { data: school, error: schoolError } = await supabase.from("schools")
     .select("id,name,slug")
