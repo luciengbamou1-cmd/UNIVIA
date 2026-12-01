@@ -45,3 +45,15 @@ npm run dev            # serveur Next.js (API + dashboard)
 ```
 
 L'écran de connexion utilise Supabase Auth, puis le serveur résout le membership actif et le rôle du compte. Un compte sans établissement ou sans rôle autorisé pour le pointage ne peut pas accéder aux opérations du scanner.
+
+## File hors ligne et changement de compte
+
+Chaque nouveau pointage conservé hors ligne est lié à l'identifiant utilisateur et au slug d'établissement obtenus depuis `/api/auth/context`. La file n'est rejouée que si le serveur confirme que le compte et l'établissement courants correspondent à cette origine.
+
+- Une file créée par un autre compte ou un autre établissement passe à l'état **ISOLÉ** et n'est jamais envoyée au tenant courant.
+- Les entrées historiques dépourvues de métadonnées d'origine sont également isolées ; leur origine ne peut pas être devinée.
+- Une absence de contexte serveur ne déclenche aucun rejeu. Les points restent conservés tant que leur identité n'est pas vérifiable.
+- La déconnexion ne supprime pas les pointages locaux. La suppression de la file reste une action explicite, avec confirmation.
+- Dans l'application mobile, les éléments isolés apparaissent dans l'historique avec leur statut. Ils ne comptent pas comme des présences confirmées.
+
+Cette protection privilégie la conservation et l'isolation : un pointage d'origine incertaine peut nécessiter une revue manuelle, mais ne doit jamais être imputé automatiquement à un autre établissement.
