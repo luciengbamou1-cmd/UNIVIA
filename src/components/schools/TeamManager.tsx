@@ -191,7 +191,7 @@ export default function TeamManager({ slug, actorRole }: { slug: string; actorRo
 
       <div className={styles.pagination}>
         <div>
-          <h2 className={styles.panelTitle}>Membres de l'établissement</h2>
+          <h2 className={styles.panelTitle}>Membres de l&apos;établissement</h2>
           <p className={styles.hint}>{members.length} membre(s) · {members.filter((member) => member.status === "active").length} actif(s) · {members.filter((member) => member.status === "suspended").length} suspendu(s).</p>
         </div>
         <button className={styles.buttonSecondary} type="button" onClick={() => void load()}>Actualiser</button>
