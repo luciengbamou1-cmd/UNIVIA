@@ -16,10 +16,12 @@ test("school members link endpoint exists and validates input", () => {
   assert.match(source, /authorize/);
 });
 
-test("link endpoint checks single identity conflict", () => {
+test("link endpoint classifies same-school and cross-school membership conflicts", () => {
   const source = read("src/app/api/schools/[slug]/members/link/route.ts");
+  assert.match(source, /classifySchoolMembershipConflict/);
   assert.match(source, /conflit_single_identity/);
-  assert.match(source, /neq/);
+  assert.match(source, /compte_deja_rattache_cet_etablissement/);
+  assert.match(source, /\.eq\("user_id", userId\)/);
 });
 
 test("link endpoint validates email confirmation", () => {
@@ -84,11 +86,12 @@ test("link endpoint prevents duplicate in same school", () => {
   assert.match(source, /school_memberships/);
 });
 
-test("link endpoint checks other school memberships", () => {
+test("link endpoint reads all memberships for the Auth user before granting access", () => {
   const source = read("src/app/api/schools/[slug]/members/link/route.ts");
   assert.match(source, /school_memberships/);
-  assert.match(source, /neq/);
+  assert.match(source, /classifySchoolMembershipConflict/);
   assert.match(source, /school_id/);
+  assert.match(source, /\.eq\("user_id", userId\)/);
 });
 
 test("link endpoint validates email format", () => {
