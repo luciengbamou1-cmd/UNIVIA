@@ -3,6 +3,7 @@ import { REFRESH_COOKIE, requestAccessToken, setSessionCookies } from "@/lib/aut
 import { requirePlatformDev } from "@/lib/platform-access";
 import { createSupabaseAdmin } from "@/lib/supabase-admin";
 import { isIsoDate } from "@/lib/dashboard";
+import { parsePlatformAuditScope } from "@/lib/platform-audit-scope";
 
 const AUDIT_ACTIONS = new Set([
   "INSERT", "UPDATE", "DELETE",
@@ -18,6 +19,10 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const params = request.nextUrl.searchParams;
+  if (!parsePlatformAuditScope(params)) {
+    return NextResponse.json({ error: "portee_invalide" }, { status: 400 });
+  }
+
   const page = Math.max(1, Number(params.get("page") ?? 1));
   const perPage = Math.max(1, Math.min(100, Number(params.get("perPage") ?? 50)));
   const from = params.get("from");
@@ -37,15 +42,12 @@ export async function GET(request: NextRequest) {
 
   try {
     const admin = createSupabaseAdmin();
-    const safeProjection = params.get("safe") === "1";
-    const columns = safeProjection
-      ? "id,actor_id,actor_role,action,entity_table,entity_id,reason,created_at,school_id"
-      : "id,actor_id,actor_role,action,entity_table,entity_id,old_data,new_data,reason,created_at,school_id,ip_address,user_agent,correlation_id";
-
     let query = admin.from("audit_logs").select(
-      columns,
+      "id,actor_id,actor_role,action,entity_table,entity_id,created_at",
       { count: "exact" }
-    ).order("created_at", { ascending: false }).range((page - 1) * perPage, page * perPage - 1);
+    ).is("school_id", null)
+      .order("created_at", { ascending: false })
+      .range((page - 1) * perPage, page * perPage - 1);
 
     if (action) query = query.eq("action", action);
     if (entity) query = query.eq("entity_table", entity);

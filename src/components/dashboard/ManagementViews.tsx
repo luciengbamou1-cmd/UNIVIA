@@ -1207,7 +1207,7 @@ export function UsersManager() {
   );
 }
 
-type AuditEvent = { id: string; actor_id: string | null; actor_role: string | null; action: string; entity_table: string; entity_id: string | null; old_data: unknown; new_data: unknown; created_at: string; reason: string | null };
+type AuditEvent = { id: string; actor_id: string | null; actor_role: string | null; action: string; entity_table: string; entity_id: string | null; created_at: string };
 
 export function AuditManager() {
   const [events, setEvents] = useState<AuditEvent[]>([]);
@@ -1223,7 +1223,7 @@ export function AuditManager() {
   const load = useCallback(async () => {
     setError("");
     try {
-      const params = new URLSearchParams({ page: String(page), perPage: "50" });
+      const params = new URLSearchParams({ page: String(page), perPage: "50", scope: "platform" });
       if (action) params.set("action", action);
       if (entity) params.set("entity", entity);
       if (actor.trim()) params.set("actor", actor.trim());
@@ -1269,7 +1269,7 @@ export function AuditManager() {
       {error && <p className={styles.error} role="alert">{errorLabel(error)}</p>}
       <div className={styles.tableWrap}>
         <table className={styles.table}>
-          <thead><tr><th>Date</th><th>Acteur</th><th>Action</th><th>Entité</th><th>Ancienne valeur</th><th>Nouvelle valeur</th></tr></thead>
+          <thead><tr><th>Date</th><th>Acteur</th><th>Action</th><th>Entité</th></tr></thead>
           <tbody>
             {events.map((event) => (
               <tr key={event.id}>
@@ -1277,11 +1277,9 @@ export function AuditManager() {
                 <td>{event.actor_role ?? "Système"}<br /><span className={styles.muted}>{event.actor_id ?? "—"}</span></td>
                 <td><span className={styles.status}>{event.action}</span></td>
                 <td>{event.entity_table}<br /><span className={styles.muted}>{event.entity_id ?? "—"}</span></td>
-                <td><code>{event.old_data ? JSON.stringify(event.old_data) : "—"}</code></td>
-                <td><code>{event.new_data ? JSON.stringify(event.new_data) : event.reason ?? "—"}</code></td>
               </tr>
             ))}
-            {events.length === 0 && <tr><td colSpan={6} className={styles.empty}>Aucun événement d’audit trouvé.</td></tr>}
+            {events.length === 0 && <tr><td colSpan={4} className={styles.empty}>Aucun événement d’audit trouvé.</td></tr>}
           </tbody>
         </table>
       </div>

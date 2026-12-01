@@ -100,6 +100,7 @@ export default async function PlatformSchoolsPage() {
     if (!dataError) {
       const { data, error } = await admin.from("audit_logs")
         .select("id,actor_role,action,entity_table,entity_id,created_at")
+        .is("school_id", null)
         .order("created_at", { ascending: false })
         .limit(6);
       if (error) dataError = true;
