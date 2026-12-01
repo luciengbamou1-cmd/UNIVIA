@@ -132,7 +132,6 @@ export default function PlatformPlansManager() {
       const timer = window.setTimeout(() => { void loadModules(selectedId); }, 0);
       return () => window.clearTimeout(timer);
     }
-    setModules([]);
   }, [loadModules, selectedId]);
 
   const moduleGroups = useMemo(() => {
