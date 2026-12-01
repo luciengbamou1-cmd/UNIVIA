@@ -77,8 +77,11 @@ supabase db dump --schema-only --project-ref <PROD_REF> > prod_schema.sql
 # 3. Extraire tables concernées
 grep -E "CREATE TABLE (fees|payments|expenses|schools|school_memberships|teachers|app_user_roles|audit_logs)" prod_schema.sql
 
-# 3. Dump données de référence (seulement métadonnées)
-supabase db dump --data-only --table="*" --project-ref <PROD_REF> | head -100
+# Ne pas utiliser --data-only pour un inventaire de métadonnées :
+# cette option exporte des lignes de données et peut exposer des informations personnelles.
+# Utiliser uniquement les vues de catalogue et des commandes de schéma en lecture seule.
+# Exemple SQL sans lecture des lignes métier :
+psql "$PROD_READONLY_URL" -X -v ON_ERROR_STOP=1 -c "SELECT schemaname, tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename;"
 ```
 
 ### Étape 2 : Comparaison Locale vs Distant

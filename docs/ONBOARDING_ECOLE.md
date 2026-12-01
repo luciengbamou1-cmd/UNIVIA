@@ -1,246 +1,121 @@
-# UNIVIA — Parcours d'Onboarding Opérationnel Nouvel Établissement
+# UNIVIA — Parcours d'onboarding d'un établissement
 
-**Issue** : #234 — Écrire le parcours d'onboarding opérationnel d'un nouvel établissement  
-**Date** : 2026-12-01  
-**Version** : 1.0
+**Issue de suivi :** #234  
+**Version :** 1.1 — 1 décembre 2026  
+**Statut :** procédure de travail à valider ; aucun onboarding réel n'est attesté par ce document.
 
----
+Ce runbook décrit les étapes à préparer avant d'ouvrir UNIVIA à un établissement. Il ne constitue ni une autorisation d'opérer sur Production, ni une preuve que les prérequis techniques, contractuels ou juridiques sont remplis.
 
-## Principe Fondamental
+## Règles non négociables
 
-UNIVIA est **Production-only**. Aucun environnement staging/test n'est créé. L'onboarding se fait directement sur le projet Supabase Production `univia` avec les garde-fous suivants :
-- Backup vérifié avant toute opération
-- Autorisation explicite du mainteneur
-- Données de démo isolées (`is_demo=true`) pour formation sans risque
+- Le seul projet Supabase distant autorisé comme cible UNIVIA est le projet Production existant univia.
+- L'inventaire de l'issue #156 signale également un projet univia-staging déjà existant. Il ne doit pas être utilisé, alimenté, supprimé ou modifié par ce runbook ; toute décision à son sujet appartient explicitement au mainteneur.
+- Ne créer aucun autre projet, base, clone ou branche Supabase distante.
+- Aucune migration, écriture de données, création de compte Auth, modification Storage ou configuration Production sans autorisation explicite préalable, sauvegarde vérifiée, plan d'exécution/retour et revue humaine.
+- Ne jamais injecter de fixtures ou de données fictives dans les tenants réels. Les tests utilisent CI, mocks et données synthétiques isolées.
+- Un compte scolaire appartient à un seul établissement. Le rôle DEV plateforme ne crée pas de membership scolaire et ne donne aucun accès automatique aux dossiers clients.
+- Un abonnement et les permissions individuelles restent deux contrôles distincts.
 
----
+## Phase 0 — Porte de préparation
 
-## Phase 0 : Prérequis Avant Onboarding (Responsabilité Plateforme)
+Aucune étape de création client ne commence tant que les points applicables ci-dessous n'ont pas de preuve vérifiable.
 
-| Étape | Description | Validé par |
-|-------|-------------|------------|
-| 0.1 | Projet Supabase Production `univia` opérationnel (PostgreSQL 17, région eu-north-1) | DevOps |
-| 0.2 | Migrations de base appliquées (schéma v2 + finances + multi-écoles + LMD + admissions) | DevOps + Mainteneur |
-| 0.3 | Bucket `student-photos` privé + bucket `school-documents` + bucket `admission-documents` créés | DevOps |
-| 0.4 | Données de démo accessibles (`is_demo=true`) : école "Institut Horizon", 8 classes, 12 profs, 120 élèves | DevOps |
-| 0.5 | CI verte : typecheck, lint, build, 205 tests passent | CI |
-| 0.6 | DPO nommé, coordonnées publiques, DPA fournisseurs signés | Mainteneur |
-| 0.7 | Procédure breach documentée et exercice table-top effectué | DPO |
+| Contrôle | Preuve attendue | État connu au 1 décembre 2026 |
+|---|---|---|
+| Cible Supabase Production | Identifiant de projet confirmé sans secret | Projet univia identifié dans #156 |
+| Schéma et historique des migrations | Inventaire lecture seule à jour, divergences résolues ou plan approuvé | Des divergences sont documentées dans #157 ; revalidation nécessaire |
+| Migrations multi-écoles, LMD, admissions et finances | Historique distant et schéma comparés, revue humaine documentée | Application Production non attestée ici |
+| Buckets privés et policies Storage | Contrôle des objets, ACL et policies sur Production | Non attesté ici |
+| CI | Run CI vert sur le commit candidat | Le run #46572850627 est vert sur ba02cfd850a5cf585adaece2cbc3f5551eb26e8f ; il ne vérifie pas le schéma Production |
+| Récupération | Sauvegarde vérifiée et procédure de restauration réaliste | Procédure écrite dans #165 ; exercice réel non attesté |
+| Confidentialité et contrats | Validation par les responsables compétents, contrats et contacts confirmés | DPO, DPA et validation juridique restent à confirmer dans #227 |
+| Support et incidents | Contacts nommés et procédure exercée | Non attesté |
+| Tenant de démonstration | Audit d'isolation, autorisation explicite et règles d'accès | #228 est ouvert ; aucune disponibilité ni aucun compte de démo n'est présumé |
 
----
+Le rapport de réconciliation #157 décrit des migrations locales non présentes dans l'historique distant lors de son inspection. Ce rapport doit être actualisé avant toute opération ; la CI ne remplace pas une vérification PostgreSQL Production.
 
-## Phase 1 : Création de l'Établissement (Super Admin)
+## Phase 1 — Décisions et préparation du contrat
 
-### 1.1 Création via Console Super Admin
+**Responsable :** propriétaire produit avec l'établissement et les référents compétents.
 
-**Interface** : `/platform/schools` (accessible uniquement rôle `dev`)
+1. Confirmer l'identité juridique de l'établissement, son représentant habilité et le périmètre du service.
+2. Valider les modules réellement livrés et autorisés. Ne pas vendre une page, une API ou une migration locale comme un parcours Production opérationnel.
+3. Définir les responsables côté établissement : direction, scolarité, comptabilité, référent sécurité et contacts d'incident.
+4. Faire valider les règles académiques, financières, de conservation et de support applicables à l'établissement.
+5. Enregistrer les décisions et les points non décidés ; ne pas inventer de règles métier pour débloquer l'onboarding.
 
-**Champs requis** :
-| Champ | Format | Exemple | Notes |
-|-------|--------|---------|-------|
-| Nom | Texte 2-160 chars | "Université Alpha de Conakry" | Nom officiel |
-| Slug | `^[a-z0-9]+(?:-[a-z0-9]+)*$` | "universite-alpha-conakry" | Unique, URL-friendly |
-| Statut | `active` / `suspended` | `active` | Par défaut `active` |
-| `is_demo` | Boolean | `false` | `true` uniquement pour école de formation |
+**Sortie :** périmètre, responsabilités et décisions signés ou explicitement acceptés par les personnes habilitées.
 
-**Action SQL équivalente** (si via migration) :
-```sql
-insert into public.schools (id, name, slug, status, is_demo)
-values (gen_random_uuid(), 'Université Alpha de Conakry', 'universite-alpha-conakry', 'active', false);
-```
+## Phase 2 — Autorisation de création
 
-### 1.2 Vérification Post-Création
+**Responsable :** mainteneur / opérateur Production autorisé.
 
-- [ ] École visible dans `/platform/schools`
-- [ ] `school_id` généré (UUID v4)
-- [ ] Aucune erreur RLS (Super Admin voit toutes les écoles via `is_platform_admin()` désactivé mais contournement via `service_role`)
+1. Vérifier que les prérequis de Phase 0 sont toujours valides.
+2. Préparer un plan d'exécution indiquant les objets touchés, les risques, les contrôles post-opération et le retour arrière.
+3. Obtenir l'autorisation écrite explicite du mainteneur pour les mutations Production concernées.
+4. Vérifier la sauvegarde avant d'effectuer une opération.
+5. Créer l'établissement uniquement via le parcours applicatif validé, sans SQL ad hoc ni contournement des contrôles.
 
----
+**Sortie :** établissement créé et contrôle non destructif de son état, si et seulement si l'opération a été autorisée et exécutée.
 
-## Phase 2 : Création du Compte Directeur (Premier Utilisateur)
+## Phase 3 — Identité et équipe
 
-### 2.1 Invitation Directeur
+1. Inviter le directeur via le flux Auth pris en charge ; ne jamais transmettre de mot de passe partagé ou temporaire.
+2. Vérifier l'adresse, l'activation, le membership unique et le rôle attribué.
+3. Ajouter les autres membres par invitations individuelles et rôles limités.
+4. Tester les refus : compte non rattaché, membership suspendu, autre tenant et rôle sans capacité requise.
+5. Documenter les personnes habilitées et le processus de retrait d'accès.
 
-**Méthode** : Endpoint `/api/schools/[slug]/members` (POST) ou Console Super Admin
+**Sortie :** chaque compte accède uniquement à l'établissement et aux fonctions autorisés.
 
-**Payload** :
-```json
-{
-  "email": "directeur@universite-alpha.edu.gn",
-  "role": "director",
-  "full_name": "Dr. Alpha Bah"
-}
-```
+## Phase 4 — Paramétrage et import
 
-**Processus** :
-1. Super Admin crée l'invitation via API
-2. Email envoyé avec lien d'invitation (si service email configuré) ou lien manuel
-3. Directeur clique lien → redirection `/auth/complete` → création mot de passe
-4. Compte Auth créé + `school_membership` lié à l'école avec rôle `director`
+1. Valider l'année académique, les formations, niveaux, semestres, groupes et calendriers avec l'établissement.
+2. Définir la devise et le fuseau horaire à partir de paramètres réellement supportés ; aucun changement d'affichage ne convertit les montants.
+3. Préparer un fichier d'import fourni par l'établissement, contrôler les champs et obtenir sa validation avant toute importation.
+4. Utiliser le mécanisme d'import lorsqu'il est livré et testé ; conserver le rapport d'erreurs et le rapprochement des lignes.
+5. Ne pas utiliser les dossiers réels pour des exercices ou des essais de formation.
 
-### 2.2 Vérification Accès Directeur
+**Sortie :** paramétrage approuvé et import autorisé, contrôlé et rapproché.
 
-- [ ] Directeur peut se connecter sur `/login`
-- [ ] Redirection automatique vers `/[slug]/dashboard` (son école)
-- [ ] Dashboard affiche "Vue générale" avec planning du jour
-- [ ] Accès à toutes sections : Suivi quotidien, Vie scolaire, Finances, Administration
+## Phase 5 — Formation
 
----
+Tant que #228 n'a pas établi un tenant de démonstration sûr et expressément autorisé, les exercices ne sont pas exécutés dans Production. Utiliser des scénarios documentaires et les fixtures CI/mocks uniquement dans leur contexte de test.
 
-## Phase 3 : Configuration Initiale par le Directeur
+Lorsqu'une démonstration opérationnelle sera autorisée, vérifier avant la session :
+- le tenant dédié et son cloisonnement ;
+- les comptes fictifs individuels, leurs permissions et leur révocation ;
+- l'absence de données réelles d'élèves ;
+- les fonctionnalités réellement disponibles pour chaque rôle ;
+- l'autorisation et les limites de tout accès de formation.
 
-### 3.1 Ajout de l'Équipe (Admins, Registrar, Comptable)
+Aucun identifiant de test, mot de passe ou tenant de démonstration n'est fourni ou présumé par ce document.
 
-**Interface** : `/[slug]/team` (section "Gestion d'équipe")
+## Phase 6 — Acceptation et ouverture
 
-**Rôles disponibles** :
-| Rôle | Capacités | Qui l'assigne |
-|------|-----------|---------------|
-| `admin` | Tout académique + finances + équipe | Directeur |
-| `registrar` | Académique (élèves, cours, inscriptions) | Directeur/Admin |
-| `accountant` | Finances (frais, paiements, dépenses) | Directeur/Admin |
-| `teacher` | Pointage, précense, salaires | Directeur/Admin |
+Avant l'utilisation réelle, faire exécuter les scénarios du périmètre sous chaque rôle concerné : connexion, élèves, admissions si autorisées, inscriptions, présence, exports, paiements ou dépenses si activés, clôture de session et révocation.
 
-**Processus** : Même que Phase 2.1 — invitation par email.
+Consigner les versions, résultats, défauts, limites et décision d'ouverture. Les contrôles CI ne prouvent pas le comportement de Production. Les vérifications Production restent non destructives sauf autorisation explicite séparée.
 
-### 3.2 Création des Données Académiques de Base
+## Phase 7 — Suivi après ouverture
 
-**Ordre recommandé** :
-1. **Classes** (`/[slug]/classes`) — Niveaux, options, départements
-2. **Cours** (`/[slug]/courses`) — Avec horaires, enseignants, salles
-3. **Élèves** (`/[slug]/students`) — Import CSV possible (500 max/batch)
-4. **Enseignants** (`/[slug]/teachers`) — Avec taux horaire
-
-### 3.3 Configuration Financière
-
-**Frais par classe** (`/[slug]/school-life/fees`) :
-- Libellé, montant GNF, échéance, année scolaire
-
-**Dépenses** (`/[slug]/accounting`) :
-- Catégories prédéfinies : `loyer`, `salaires`, `materiel`, `fournitures`, `transport`, `communication`, `maintenance`, `autre`
-
----
-
-## Phase 4 : Formation et Tests (Avec Données Démo)
-
-### 4.1 Accès aux Données Démo
-
-L'école de démo "Institut Horizon de Conakry" (`is_demo=true`, slug `institut-horizon`) est accessible à tous les comptes pour formation.
-
-**Comptes de test** (pré-créés dans migration) :
-| Rôle | Email | Contexte |
-|------|-------|----------|
-| Directeur | `demo-directeur@horizon.test` | École Horizon |
-| Admin | `demo-admin@horizon.test` | École Horizon |
-| Comptable | `demo-comptable@horizon.test` | École Horizon |
-| Scolarité | `demo-scolarite@horizon.test` | École Horizon |
-| Professeur | `demo-prof@horizon.test` | École Horizon |
-
-### 4.2 Scénarios de Formation Recommandés
-
-| Scénario | Persona | Actions |
-|----------|---------|---------|
-| **Pointage quotidien** | Agent de pointage | Scanner QR élève → confirmer présence → vérifier doublon |
-| **Saisie présence manuelle** | Professeur | `/presences` → sélection élève/cours → statut `present`/`absent`/`retard` |
-| **Gestion élèves** | Scolarité | Ajouter/modifier/archiver élève → import CSV |
-| **Frais scolarité** | Comptable | Créer frais → saisir paiement → export CSV |
-| **Dépenses** | Comptable | Ajouter dépense → grand livre → export |
-| **Dashboard Directeur** | Directeur | Vue générale → absences → classes → exports |
-
-### 4.3 Checklist Validation Formation
-
-- [ ] Agent de pointage maîtrise scan + hors ligne + synchro
-- [ ] Professeur sait saisir présence manuelle
-- [ ] Scolarité gère élèves (CRUD + import)
-- [ ] Comptable gère frais/paiements + dépenses + exports
-- [ ] Directeur lit dashboard + exports
-- [ ] Tous comprennent isolation tenant (ne voient PAS les autres écoles)
-
----
-
-## Phase 5 : Mise en Production Réelle
-
-### 5.1 Basculement Données Démo → Données Réelles
-
-**Option A : Nettoyage + Reprise**
-1. Archivage élèves/profs/cours de démo (via interface ou SQL)
-2. Création données réelles
-
-**Option B : Nouvelle École Propre (Recommandé)**
-1. Laisser école de démo intacte pour future formation
-2. Créer nouvelle école pour l'établissement réel (Phase 1-3)
-
-### 5.2 Configuration Spécifique Établissement
-
-| Configuration | Où | Défaut | Personnalisation |
-|---------------|-----|--------|------------------|
-| Fuseau horaire | Settings école | `Africa/Conakry` | Modifier si hors Guinée |
-| Devise | Settings école | `GNF` (entiers) | Modifier si besoin |
-| Langue UI | Settings école | `fr` | `fr` uniquement supporté v1 |
-| Formats date/heure | Settings école | `DD/MM/YYYY`, `HH:mm` | Locale Guinée |
-
-### 5.3 Consentement Photos/Données (RGPD)
-
-**Obligatoire avant photos élèves** :
-1. Collecte consentement tuteur légal (papier + scan dans `school-documents`)
-2. Enregistrement dans `students.consent_photo_at` + `legal_guardian_consent`
-3. Photo uploadée via bucket privé `student-photos` (URL signée)
-
----
-
-## Phase 6 : Suivi Post-Lancement (Semaines 1-4)
-
-### 6.1 Métriques à Surveiller
-
-| Métrique | Cible | Fréquence |
-|----------|-------|-----------|
-| Scans/jour/élève | > 90% taux présence | Quotidien |
-| Taux erreur scan | < 2% | Quotidien |
-| Paiements saisis/semaine | 100% attendus | Hebdo |
-| Temps réponse API | < 500ms p95 | Continue |
-| Adoption profs (connexion/semaine) | > 80% | Hebdo |
-
-### 6.2 Support Dédié Première Semaine
-
-- Canal Slack/Email dédié
-- Réponse < 4h heures ouvrées
-- Escalade DevOps si incident Production
-
-### 6.3 Rétrospective Post-Pilote (Semaine 4)
-
-**Livrable** : Rapport avec :
-- Métriques adoption
-- Bugs/UX signalés
-- Demandes fonctionnalités
-- Décision : continuer / étendre / arrêter
-
----
-
-## Références Techniques
-
-| Document | Lien |
-|----------|------|
-| PRODUCTION_DEPLOYMENT_PLAN.md | Plan déploiement complet |
-| PRODUCTION_BACKUP_RESTORE_ROLLBACK.md | Backup/rollback |
-| MIGRATION_RECONCILIATION_PLAN.md | Migrations |
-| PRIVACY_COMPLIANCE.md | RGPD, consentement |
-| GLOSSAIRE_METIER.md | Vocabulaire |
-| ADMIN_ROLES.md | Matrice rôles |
-
----
-
-## Checklist Rapide Onboarding (Pour Super Admin)
-
-```
-☐ Phase 0 : Prérequis validés (backup, migrations, DPO, CI)
-☐ Phase 1 : École créée dans Super Admin (nom, slug, active, non-demo)
-☐ Phase 2 : Directeur invité + compte créé +首次 connexion OK
-☐ Phase 3 : Équipe créée + données académiques de base + finances
-☐ Phase 4 : Formation sur école de démo + validation scénarios
-☐ Phase 5 : Basculement données réelles + config spécifique + RGPD
-☐ Phase 6 : Monitoring semaine 1 + rétrospective semaine 4
-```
-
----
-
-**Approbation** : Ce document doit être validé par le Mainteneur avant premier onboarding réel.
+- Nommer un responsable de suivi côté UNIVIA et côté établissement.
+- Suivre les incidents avec une référence et une gravité ; ne pas publier de délai de résolution non validé.
+- Contrôler les accès, memberships et entitlements après chaque changement.
+- Réexaminer les imports, exports et demandes de droits selon la procédure approuvée.
+- Organiser une revue de démarrage et consigner les actions correctives.
+
+## Checklist de décision
+
+- [ ] Décisions produit, académiques, financières et contractuelles validées
+- [ ] État des migrations et de Production revalidé en lecture seule
+- [ ] Revue humaine SQL/RLS/Auth/Storage obtenue
+- [ ] Sauvegarde vérifiée et plan d'exécution/retour accepté
+- [ ] Autorisation explicite du mainteneur obtenue pour les mutations envisagées
+- [ ] Identités et permissions vérifiées
+- [ ] Import préparé, autorisé et rapproché
+- [ ] Formation limitée à un environnement/dataset explicitement autorisé
+- [ ] Tests d'acceptation par rôle exécutés et résultats consignés
+- [ ] Décision d'ouverture documentée
+
+**Statut final :** ce runbook est un cadre de préparation. Il ne certifie pas que l'environnement Production est prêt, qu'un tenant de démonstration existe ou qu'un établissement a été onboardé.
