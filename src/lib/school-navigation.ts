@@ -14,6 +14,7 @@ export type SchoolNavigationSection = {
 export function getSchoolNavigation(slug: string, role: SchoolRole): SchoolNavigationItem[] {
   const canManageAcademics = roleCanAccess(role, "academic_write");
   const canManagePersonnel = role === "director" || role === "admin";
+  const canManageLmdStructure = role === "director" || role === "admin";
 
   return [
     { href: `/${slug}/dashboard`, label: "Vue générale" },
@@ -21,6 +22,7 @@ export function getSchoolNavigation(slug: string, role: SchoolRole): SchoolNavig
       { href: `/${slug}/students`, label: "Élèves" },
       { href: `/${slug}/classes`, label: "Classes & cours" },
       { href: `/${slug}/admissions`, label: "Admissions" },
+      ...(canManageLmdStructure ? [{ href: `/${slug}/academic-structure`, label: "Structure LMD" }] : []),
       { href: `/${slug}/attendance`, label: "Présences" },
       { href: `/${slug}/qr-cards`, label: "Cartes QR" },
     ] : []),
@@ -65,7 +67,7 @@ export function getSchoolNavigationSections(
   for (const item of items) {
     const section = item.href.endsWith("/dashboard")
       ? "Pilotage"
-      : item.href.endsWith("/students") || item.href.endsWith("/classes") || item.href.endsWith("/admissions")
+      : item.href.endsWith("/students") || item.href.endsWith("/classes") || item.href.endsWith("/admissions") || item.href.endsWith("/academic-structure")
         ? "Académique"
         : item.href.endsWith("/attendance") || item.href.endsWith("/qr-cards") || item.href.endsWith("/school-life")
           ? "Vie universitaire"
