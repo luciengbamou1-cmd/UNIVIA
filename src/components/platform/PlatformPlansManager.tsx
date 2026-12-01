@@ -263,7 +263,7 @@ export default function PlatformPlansManager() {
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div>
-          <p className={styles.eyebrow}>MONÉTISATION ET DROITS D'ACCÈS</p>
+          <p className={styles.eyebrow}>MONÉTISATION ET DROITS D&apos;ACCÈS</p>
           <h1 className={styles.title}>Forfaits et modules</h1>
           <p className={styles.lead}>Configurez les tarifs, les quotas et les modules déjà référencés pour chaque forfait UNIVIA.</p>
         </div>
@@ -281,7 +281,7 @@ export default function PlatformPlansManager() {
           <div className={styles.panelHeader}>
             <div>
               <h2 className={styles.panelTitle}>{creating ? "Créer un forfait" : "Modifier le forfait"}</h2>
-              <p className={styles.panelHint}>Les montants sont exprimés en GNF. Les quotas s'appliquent par établissement, sauf le nombre maximal d'établissements.</p>
+              <p className={styles.panelHint}>Les montants sont exprimés en GNF. Les quotas s&apos;appliquent par établissement, sauf le nombre maximal d&apos;établissements.</p>
             </div>
             <button type="button" className={styles.buttonSecondary} onClick={cancelEditor}>Annuler</button>
           </div>
@@ -316,7 +316,7 @@ export default function PlatformPlansManager() {
               </label>
               {!creating ? (
                 <>
-                  <label className={styles.field}>Ordre d'affichage
+                  <label className={styles.field}>Ordre d&apos;affichage
                     <input className={styles.input} type="number" step={1} value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} />
                   </label>
                   <label className={styles.preferenceRow}>
@@ -390,8 +390,8 @@ export default function PlatformPlansManager() {
                 </div>
               </div>
             ))}
-            {!modulesLoading && !modules.length ? <p className={styles.empty}>Aucun module n'est associé à ce forfait.</p> : null}
-            <p className={styles.panelHint} style={{ marginTop: 16 }}>Le catalogue global des modules n'est pas encore exposé par une API de lecture. Cette interface permet de modifier les associations déjà présentes, pas d'ajouter de nouveaux modules.</p>
+            {!modulesLoading && !modules.length ? <p className={styles.empty}>Aucun module n&apos;est associé à ce forfait.</p> : null}
+            <p className={styles.panelHint} style={{ marginTop: 16 }}>Le catalogue global des modules n&apos;est pas encore exposé par une API de lecture. Cette interface permet de modifier les associations déjà présentes, pas d&apos;ajouter de nouveaux modules.</p>
           </div>
         </section>
       ) : null}
