@@ -35,6 +35,6 @@ test("FAQ and security copy do not promise unverified demo access, universal RLS
 });
 
 test("public CTA does not claim Production readiness or invent a contact method", () => {
-  assert.match(cta, /aucun contact commercial vérifié n’a été fourni/);
+  assert.match(cta, /aucun formulaire de\s+démonstration ni contact commercial vérifié n’est configuré/);
   assert.doesNotMatch(cta, /déployé et opérationnel|mailto:/);
 });
