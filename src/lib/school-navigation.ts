@@ -32,6 +32,7 @@ export function getSchoolNavigation(slug: string, role: SchoolRole): SchoolNavig
     ...(roleCanAccess(role, "finance_read")
       ? [{ href: `/${slug}/accounting`, label: "Comptabilité" }, { href: `/${slug}/subscription`, label: "Abonnement" }]
       : []),
+    { href: `/${slug}/notifications`, label: "Notifications" },
     { href: `/${slug}/support`, label: "Support" },
     ...(canManagePersonnel
       ? [{ href: `/${slug}/team`, label: "Personnel" }]
