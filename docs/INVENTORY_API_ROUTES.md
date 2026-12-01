@@ -1,7 +1,7 @@
 # UNIVIA — Inventaire des routes API et pages web
 
 **Issue :** #154  
-**Snapshot du code :** `main` — `9a84435ee8b406d2718e94fcf5637121b859ac37` — 1 décembre 2026 (arbre vérifié avant cette mise à jour documentaire)  
+**Snapshot du code :** `main` — `6069bec6feb851368522244b615a8be68836098f` — 1 décembre 2026 (arbre vérifié avant cette mise à jour documentaire)  
 **Méthode :** parcours récursif de l'arbre GitHub `main`, comptage des fichiers `src/app/api/**/route.ts` et `src/app/**/page.tsx`.
 
 > Les chiffres comptent les modules Route Handler, pas les verbes HTTP : un seul `route.ts` peut exposer GET, POST, PATCH ou DELETE. La présence d'un fichier ne prouve ni son appel depuis l'interface, ni sa couverture de tests, ni son déploiement Production.
@@ -10,16 +10,16 @@
 
 | Surface | Fichiers | Observation |
 |---|---:|---|
-| Route handlers API | 105 | Snapshot des handlers versionnés |
-| API tenant-scoped `/api/schools/{slug}` | 42 | Résolution membership/tenant à contrôler dans chaque handler |
+| Route handlers API | 109 | Snapshot des handlers versionnés |
+| API tenant-scoped `/api/schools/{slug}` | 46 | Résolution membership/tenant à contrôler dans chaque handler |
 | API plateforme `/api/platform` | 6 | Métadonnées plateforme ; ne pas exposer les dossiers scolaires |
 | API opérationnelles historiques | 26 | Endpoints non tenant-scoped à migrer ou déprécier après preuve de compatibilité |
 | API partagées, authentification, admissions, support et notifications | 31 | Mélange d'API partagées, publiques, internes et post-MVP |
 | Pages App Router | 19 | Fichiers `page.tsx`, pas des parcours fonctionnels validés |
 
-Le total 105 est un nombre de fichiers, et non un nombre exact d'opérations HTTP. Les modules non tenant-scoped ne sont pas tous des API scolaires legacy : authentification, notifications, admissions candidat et entitlements ont des contrats différents.
+Le total 109 est un nombre de fichiers, et non un nombre exact d'opérations HTTP. Les modules non tenant-scoped ne sont pas tous des API scolaires legacy : authentification, notifications, admissions candidat et entitlements ont des contrats différents.
 
-## API tenant-scoped (42 modules)
+## API tenant-scoped (46 modules)
 
 - `/schools/{slug}/academic-rules/route.ts`
 - `/schools/{slug}/academic-years/route.ts`
@@ -59,6 +59,10 @@ Le total 105 est un nombre de fichiers, et non un nombre exact d'opérations HTT
 - `/schools/{slug}/subscription/invoices/route.ts`
 - `/schools/{slug}/subscription/route.ts`
 - `/schools/{slug}/subscription/usage/route.ts`
+- `/schools/{slug}/support/incidents/[id]/route.ts`
+- `/schools/{slug}/support/incidents/route.ts`
+- `/schools/{slug}/support/tickets/[id]/route.ts`
+- `/schools/{slug}/support/tickets/route.ts`
 - `/schools/{slug}/teachers/[teacherId]/activities/[activityId]/route.ts`
 - `/schools/{slug}/teachers/[teacherId]/activities/route.ts`
 - `/schools/{slug}/teachers/route.ts`
@@ -168,8 +172,7 @@ Le total 105 est un nombre de fichiers, et non un nombre exact d'opérations HTT
 | Application Expo | Utilitaire de mapping vers les routes scanner tenant | PR #267 fusionnée (commit `51ce6cd`) ; identité single, purge et liaison des files hors ligne restent à vérifier (#216, #219) |
 | Import d'élèves | `POST /api/students/import` reste historique ; `/api/schools/{slug}/students/import` est présent sur `main` après fusion de PR #268 (commit `9ef3679`). La prévisualisation, reprise idempotente et le rapport d'erreurs restent à valider (#222) |
 | Admissions candidat | API d'authentification, candidature, documents et notifications | Endpoints présents ; workflow UI complet post-MVP selon le cadrage produit (#144, #174–#181) |
-
-| Support établissement | `/api/support/requests/*` et `/api/support/grants/*` | Endpoints fusionnés ; interface de gestion, pièces et exercice d'incident non démontrés (#237, #243) |
+| Support établissement | `/api/schools/{slug}/support/tickets/*`, `/api/schools/{slug}/support/incidents/*` et `/api/support/{requests,grants}/*` | Backends tenant-scoped fusionnés dans PR #282 ; UI, pièces jointes, notifications et exercice réel non démontrés (#237, #243) |
 
 ## Risques et limites
 
