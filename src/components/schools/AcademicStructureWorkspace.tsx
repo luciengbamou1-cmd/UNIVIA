@@ -570,7 +570,7 @@ export default function AcademicStructureWorkspace({ slug }: { slug: string }) {
                   <input type="date" required className={styles.input} value={yearEnd} onChange={(event) => setYearEnd(event.target.value)} />
                 </label>
               </div>
-              <p className={styles.hint}>La définition de l'année courante reste gérée par l'administration centrale : l'API actuelle désactive l'année courante avant l'insertion, sans transaction atomique.</p>
+              <p className={styles.hint}>La définition de l&apos;année courante reste gérée par l&apos;administration centrale : l&apos;API actuelle désactive l&apos;année courante avant l&apos;insertion, sans transaction atomique.</p>
               <button className={styles.button} type="submit" disabled={busy !== null}>{busy === "year" ? "Création…" : "Créer l'année académique"}</button>
             </form>
             <div className={styles.manager} style={{ marginTop: 14 }}>
@@ -633,10 +633,10 @@ export default function AcademicStructureWorkspace({ slug }: { slug: string }) {
                   {years.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
                 </select>
               </label>
-              <label className={styles.field}>Date d'effet
+              <label className={styles.field}>Date d&apos;effet
                 <input type="date" required className={styles.input} value={versionStart} onChange={(event) => setVersionStart(event.target.value)} />
               </label>
-              <label className={styles.field}>Fin d'effet (facultative)
+              <label className={styles.field}>Fin d&apos;effet (facultative)
                 <input type="date" className={styles.input} value={versionEnd} onChange={(event) => setVersionEnd(event.target.value)} />
               </label>
               <label className={styles.field}>Total de crédits
@@ -656,7 +656,7 @@ export default function AcademicStructureWorkspace({ slug }: { slug: string }) {
           </article>
 
           <article className={styles.panel}>
-            <h2 className={styles.panelTitle}>Unités d'enseignement</h2>
+            <h2 className={styles.panelTitle}>Unités d&apos;enseignement</h2>
             <p className={styles.hint}>Version sélectionnée : {selectedVersion?.version ?? "—"}</p>
             <form onSubmit={createUE} className={styles.formGrid} style={{ marginTop: 14 }}>
               <label className={styles.field}>Semestre
@@ -682,7 +682,7 @@ export default function AcademicStructureWorkspace({ slug }: { slug: string }) {
             </form>
             <div className={styles.tableWrap} style={{ marginTop: 14 }}>
               <table className={styles.table}>
-                <thead><tr><th>Code</th><th>Unité d'enseignement</th><th>Crédits</th><th>Type</th></tr></thead>
+                <thead><tr><th>Code</th><th>Unité d&apos;enseignement</th><th>Crédits</th><th>Type</th></tr></thead>
                 <tbody>
                   {ues.map((item) => <tr key={item.id}><td><strong>{item.code}</strong></td><td>{item.name}</td><td>{item.credits}</td><td>{item.is_mandatory ? "Obligatoire" : "Optionnelle"}</td></tr>)}
                   {!loadingUes && !ues.length ? <tr><td colSpan={4} className={styles.empty}>Aucune UE dans cette maquette.</td></tr> : null}
@@ -696,7 +696,7 @@ export default function AcademicStructureWorkspace({ slug }: { slug: string }) {
       {!loading && tab === "rules" ? (
         <article className={styles.panel}>
           <h2 className={styles.panelTitle}>Règles académiques</h2>
-          <p className={styles.hint}>Les règles sont créées une fois par année académique. L'API n'expose pas encore leur modification ou leur suppression.</p>
+          <p className={styles.hint}>Les règles sont créées une fois par année académique. L&apos;API n&apos;expose pas encore leur modification ou leur suppression.</p>
           <label className={styles.field} style={{ maxWidth: 360, marginTop: 14 }}>Année académique
             <select className={styles.select} value={yearId} onChange={(event) => setYearId(event.target.value)}>
               <option value="">Choisir une année</option>
@@ -755,7 +755,7 @@ export default function AcademicStructureWorkspace({ slug }: { slug: string }) {
 
       <div className={styles.actions}>
         <button type="button" className={styles.buttonSecondary} onClick={() => void loadCore()} disabled={loading || busy !== null}>Actualiser la structure</button>
-        <span className={styles.hint}>Création et consultation uniquement : l'API actuelle ne propose pas encore les opérations de modification ou d'archivage pour ces objets LMD.</span>
+        <span className={styles.hint}>Création et consultation uniquement : l&apos;API actuelle ne propose pas encore les opérations de modification ou d&apos;archivage pour ces objets LMD.</span>
       </div>
     </section>
   );
