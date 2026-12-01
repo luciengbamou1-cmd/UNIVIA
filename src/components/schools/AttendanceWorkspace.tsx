@@ -94,7 +94,62 @@ export default function AttendanceWorkspace({
         }
       })();
     }, 0);
-    return (
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [selectedCourse, slug]);
+
+  const load = useCallback(async () => {
+    if (!date) return;
+    setError("");
+    try {
+      const query = new URLSearchParams({ date });
+      if (courseId) query.set("cours", courseId);
+      const result = await readJson<{ attendances: Attendance[] }>(
+        await fetch(`${base}?${query.toString()}`, { credentials: "same-origin", cache: "no-store" })
+      );
+      setHistory(result.attendances);
+    } catch (cause) {
+      setError(errorLabel(cause instanceof Error ? cause.message : "erreur"));
+    }
+  }, [base, courseId, date]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void load(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await readJson(await fetch(base, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          student_id: effectiveStudentId,
+          course_id: courseId,
+          date,
+          heure: time,
+          statut: status,
+          motif: reason,
+        }),
+      }));
+      setNotice("Présence enregistrée.");
+      setReason("Saisie manuelle");
+      await load();
+    } catch (cause) {
+      setError(errorLabel(cause instanceof Error ? cause.message : "erreur"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
     <section className={styles.manager} aria-label="Suivi des présences">
       <article className={styles.panel}>
         <div className={styles.pagination}>
@@ -179,5 +234,4 @@ export default function AttendanceWorkspace({
       </article>
     </section>
   );
-
 }
