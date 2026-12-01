@@ -13,8 +13,8 @@ export default function CTA() {
             </h2>
             <p className={styles.subtitle}>
               Le périmètre fonctionnel et l’état de préparation sont à confirmer avant
-              toute utilisation par un nouvel établissement. La demande de
-              démonstration publique n’est pas encore activée sur ce site.
+              toute utilisation par un nouvel établissement. Aucun formulaire de
+              démonstration ni contact commercial vérifié n’est configuré sur ce site.
             </p>
           </div>
           <div className={styles.actions}>
