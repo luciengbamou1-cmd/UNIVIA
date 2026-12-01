@@ -215,3 +215,13 @@
   .moduleRow { align-items: flex-start; flex-direction: column; gap: 9px; }
   .moduleRow .preferenceRow { width: 100%; }
 }
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+@media (max-width: 620px) {
+  .pagination { align-items: flex-start; flex-direction: column; }
+}
