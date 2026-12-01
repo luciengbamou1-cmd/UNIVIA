@@ -42,3 +42,28 @@ test("PWA scanner resolves account context before tenant operations and fails cl
   assert.match(client, /if\s*\(!tenantSlug\)\s*return null/);
   assert.doesNotMatch(client, /tenantSlug\s*\?[\s\S]{0,300}:\s*url/);
 });
+
+test("mobile queue replay requires an origin tied to the authenticated account and school", () => {
+  const api = read("mobile/src/services/api.ts");
+  const queue = read("mobile/src/lib/queue.ts");
+  const store = read("mobile/src/store/scan.ts");
+  assert.match(api, /user\?: \{ id\?: unknown \}/);
+  assert.match(api, /school\?: \{ slug\?: unknown \}/);
+  assert.match(api, /contextUserId/);
+  assert.match(api, /identiteScannerCourante/);
+  assert.match(api, /item\.origin\.userId !== identity\.userId/);
+  assert.match(api, /item\.origin\.schoolSlug !== identity\.schoolSlug/);
+  assert.match(queue, /etat: "quarantaine"/);
+  assert.match(queue, /Origine du compte\/établissement inconnue/);
+  assert.match(store, /nouvelleEntree\(uid\(\),[\s\S]*?origin\)/);
+});
+
+test("PWA scan queue binds each offline entry and quarantines legacy or foreign origins", () => {
+  const client = read("public/scanner/lib/api.js");
+  assert.match(client, /tenantUserId/);
+  assert.match(client, /schoolSlug: tenantSlug/);
+  assert.match(client, /userId: tenantUserId/);
+  assert.match(client, /item\.schoolSlug !== tenantSlug/);
+  assert.match(client, /item\.userId !== tenantUserId/);
+  assert.match(client, /state = "quarantined"/);
+});
