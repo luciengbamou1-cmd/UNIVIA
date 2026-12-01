@@ -29,6 +29,7 @@ type NavigationIconName =
   | "cards"
   | "school-life"
   | "accounting"
+  | "subscription"
   | "support"
   | "team"
   | "reports"
@@ -75,6 +76,8 @@ function NavigationIcon({ name }: { name: NavigationIconName }) {
       return <svg {...common}><path d="m3 9 9-5 9 5-9 5-9-5Z"/><path d="M7 12v5c3 2.5 7 2.5 10 0v-5m5-3v7"/></svg>;
     case "accounting":
       return <svg {...common}><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-13 5h4"/></svg>;
+    case "subscription":
+      return <svg {...common}><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-13 5h5"/></svg>;
     case "support":
       return <svg {...common}><path d="M4 13v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="12" width="4" height="7" rx="2"/><rect x="17" y="12" width="4" height="7" rx="2"/><path d="M17 20h-5"/></svg>;
     case "team":
@@ -98,6 +101,7 @@ function itemIcon(href: string): NavigationIconName {
   if (href.endsWith("/qr-cards")) return "cards";
   if (href.endsWith("/school-life")) return "school-life";
   if (href.endsWith("/accounting")) return "accounting";
+  if (href.endsWith("/subscription")) return "subscription";
   if (href.endsWith("/team")) return "team";
   if (href.endsWith("/reports")) return "reports";
   if (href.endsWith("/settings")) return "settings";
