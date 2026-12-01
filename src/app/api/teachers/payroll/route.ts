@@ -113,7 +113,10 @@ export async function GET(request: NextRequest) {
     return response;
   }
 
-const [{ data: teachers, error: teachersError }, { data: activities, error: activitiesError }] = await Promise.all([
+const [
+    { data: teachers, error: teachersError },
+    { data: activities2, error: activitiesError2 }
+  ] = await Promise.all([
     supabase.from("teachers")
       .select("id,nom,prenom,hourly_rate_gnf")
       .eq("school_id", schoolId)
@@ -124,8 +127,8 @@ const [{ data: teachers, error: teachersError }, { data: activities, error: acti
       .eq("is_demo", includeDemo).eq("validated", true)
       .gte("activity_date", monthStart).lt("activity_date", nextMonth.toISOString().slice(0, 10)),
   ]);
-  if (teachersError || activitiesError) return NextResponse.json({ error: "paie_indisponible" }, { status: 500 });
-  const rows = calculateTeacherPayroll(teachers ?? [], activities ?? [], month);
+  if (teachersError || activitiesError2) return NextResponse.json({ error: "paie_indisponible" }, { status: 500 });
+  const rows = calculateTeacherPayroll(teachers ?? [], activities2 ?? [], month);
   const response = NextResponse.json({ month, finalized: false, rows, classAttendance });
   if (auth.session) setSessionCookies(response, auth.session);
   return response;
