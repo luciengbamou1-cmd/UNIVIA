@@ -78,6 +78,17 @@ function dateLabel(value: string): string {
   }).format(date);
 }
 
+function safeActionUrl(value: string | null): string | null {
+  if (!value) return null;
+  if (value.startsWith("/") && !value.startsWith("//")) return value;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 function isUnread(notification: NotificationRow): boolean {
   return notification.status !== "read" && notification.status !== "archived";
 }
@@ -283,8 +294,8 @@ export default function NotificationCenter() {
                     <span>{CHANNEL_LABEL[notification.channel]}</span>
                     <span>{notification.status === "archived" ? "Archivée" : notification.status === "read" ? "Lue" : "Non lue"}</span>
                   </div>
-                  {notification.action_url && notification.action_label ? (
-                    <a className={styles.notificationAction} href={notification.action_url}>{notification.action_label}</a>
+                  {safeActionUrl(notification.action_url) && notification.action_label ? (
+                    <a className={styles.notificationAction} href={safeActionUrl(notification.action_url)!}>{notification.action_label}</a>
                   ) : null}
                 </div>
                 <div className={styles.notificationActions}>
