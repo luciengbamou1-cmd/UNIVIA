@@ -120,11 +120,12 @@ test("link endpoint checks duplicate in same school", () => {
   assert.match(source, /school_memberships/);
 });
 
-test("link endpoint checks other school memberships", () => {
+test("link endpoint reads all memberships for the Auth user before granting access", () => {
   const source = read("src/app/api/schools/[slug]/members/link/route.ts");
   assert.match(source, /school_memberships/);
-  assert.match(source, /neq/);
+  assert.match(source, /classifySchoolMembershipConflict/);
   assert.match(source, /school_id/);
+  assert.match(source, /\.eq\("user_id", userId\)/);
 });
 
 test("link endpoint validates email format", () => {
