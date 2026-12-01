@@ -1,7 +1,7 @@
 # UNIVIA — Inventaire des routes API et pages web
 
 **Issue :** #154  
-**Snapshot du code :** `main` — `ba02cfd850a5cf585adaece2cbc3f5551eb26e8f` — 1 décembre 2026  
+**Snapshot du code :** `main` — `6069bec6feb851368522244b615a8be68836098f` — 1 décembre 2026 (arbre vérifié avant cette mise à jour documentaire)  
 **Méthode :** parcours récursif de l'arbre GitHub `main`, comptage des fichiers `src/app/api/**/route.ts` et `src/app/**/page.tsx`.
 
 > Les chiffres comptent les modules Route Handler, pas les verbes HTTP : un seul `route.ts` peut exposer GET, POST, PATCH ou DELETE. La présence d'un fichier ne prouve ni son appel depuis l'interface, ni sa couverture de tests, ni son déploiement Production.
@@ -10,16 +10,16 @@
 
 | Surface | Fichiers | Observation |
 |---|---:|---|
-| Route handlers API | 98 | Snapshot des handlers versionnés |
-| API tenant-scoped `/api/schools/{slug}` | 40 | Résolution membership/tenant à contrôler dans chaque handler |
+| Route handlers API | 109 | Snapshot des handlers versionnés |
+| API tenant-scoped `/api/schools/{slug}` | 46 | Résolution membership/tenant à contrôler dans chaque handler |
 | API plateforme `/api/platform` | 6 | Métadonnées plateforme ; ne pas exposer les dossiers scolaires |
 | API opérationnelles historiques | 26 | Endpoints non tenant-scoped à migrer ou déprécier après preuve de compatibilité |
-| API partagées, authentification, admissions et notifications | 26 | Mélange d'API partagées, publiques, internes et post-MVP |
+| API partagées, authentification, admissions, support et notifications | 31 | Mélange d'API partagées, publiques, internes et post-MVP |
 | Pages App Router | 19 | Fichiers `page.tsx`, pas des parcours fonctionnels validés |
 
-Le total 98 est un nombre de fichiers, et non un nombre exact d'opérations HTTP. Les modules non tenant-scoped ne sont pas tous des API scolaires legacy : authentification, notifications, admissions candidat et entitlements ont des contrats différents.
+Le total 109 est un nombre de fichiers, et non un nombre exact d'opérations HTTP. Les modules non tenant-scoped ne sont pas tous des API scolaires legacy : authentification, notifications, admissions candidat et entitlements ont des contrats différents.
 
-## API tenant-scoped (40 modules)
+## API tenant-scoped (46 modules)
 
 - `/schools/{slug}/academic-rules/route.ts`
 - `/schools/{slug}/academic-years/route.ts`
@@ -52,11 +52,17 @@ Le total 98 est un nombre de fichiers, et non un nombre exact d'opérations HTTP
 - `/schools/{slug}/school-life/fees/route.ts`
 - `/schools/{slug}/school-life/route.ts`
 - `/schools/{slug}/semesters/route.ts`
+- `/schools/{slug}/settings/route.ts`
+- `/schools/{slug}/students/import/route.ts`
 - `/schools/{slug}/students/route.ts`
 - `/schools/{slug}/subscription/invoices/{invoiceId}/route.ts`
 - `/schools/{slug}/subscription/invoices/route.ts`
 - `/schools/{slug}/subscription/route.ts`
 - `/schools/{slug}/subscription/usage/route.ts`
+- `/schools/{slug}/support/incidents/[id]/route.ts`
+- `/schools/{slug}/support/incidents/route.ts`
+- `/schools/{slug}/support/tickets/[id]/route.ts`
+- `/schools/{slug}/support/tickets/route.ts`
 - `/schools/{slug}/teachers/[teacherId]/activities/[activityId]/route.ts`
 - `/schools/{slug}/teachers/[teacherId]/activities/route.ts`
 - `/schools/{slug}/teachers/route.ts`
@@ -100,7 +106,7 @@ Le total 98 est un nombre de fichiers, et non un nombre exact d'opérations HTTP
 - `/teachers/payroll/route.ts`
 - `/teachers/route.ts`
 
-## API partagées / publiques / post-MVP (26 modules)
+## API partagées / publiques / post-MVP (31 modules)
 
 - `/activity/route.ts`
 - `/admin/audit/route.ts`
@@ -128,6 +134,11 @@ Le total 98 est un nombre de fichiers, et non un nombre exact d'opérations HTTP
 - `/entitlements/check/route.ts`
 - `/notifications/preferences/route.ts`
 - `/notifications/route.ts`
+- `/support/grants/[id]/revoke/route.ts`
+- `/support/grants/[id]/validate/route.ts`
+- `/support/grants/route.ts`
+- `/support/requests/[id]/approve/route.ts`
+- `/support/requests/route.ts`
 
 ## Pages web App Router (19)
 
@@ -145,7 +156,7 @@ Le total 98 est un nombre de fichiers, et non un nombre exact d'opérations HTTP
 - `/auth/complete` — `src/app/auth/complete/page.tsx`
 - `/dashboard` — `src/app/dashboard/page.tsx`
 - `/login` — `src/app/login/page.tsx`
-- `/page.tsx` — `src/app/page.tsx`
+- `/` — `src/app/page.tsx`
 - `/platform/accounts` — `src/app/platform/accounts/page.tsx`
 - `/platform/activity` — `src/app/platform/activity/page.tsx`
 - `/platform/establishments` — `src/app/platform/establishments/page.tsx`
@@ -157,10 +168,11 @@ Le total 98 est un nombre de fichiers, et non un nombre exact d'opérations HTTP
 |---|---|---|
 | Dashboard historique | Plusieurs `/api/*` opérationnelles | Migration incomplète ; conserver la compatibilité jusqu'à migration client contrôlée (#159) |
 | Espaces établissement | `/api/schools/{slug}/*` | Base tenant présente ; les permissions fines et les parcours restent suivis dans #163 et les issues métiers |
-| Scanner PWA | Résout le membership via `/api/auth/context`, puis utilise les routes scanner tenant | PR #267 corrige le fallback non scopé ; en attente de merge et validation publiée |
-| Application Expo | Utilitaire de mapping vers les routes scanner tenant | PR #267 corrige le fallback sans slug ; files hors ligne encore non liées au tenant (#216, #219) |
-| Import d'élèves historique | `POST /api/students/import` | Toujours legacy sur `main` ; proposition tenant-scoped et interface CSV dans PR #268 |
+| Scanner PWA | Résout le membership via `/api/auth/context`, puis utilise les routes scanner tenant | PR #267 fusionnée (commit `51ce6cd`) ; vérification sur appareils et scénarios réseau reste à faire (#215, #219) |
+| Application Expo | Utilitaire de mapping vers les routes scanner tenant | PR #267 fusionnée (commit `51ce6cd`) ; identité single, purge et liaison des files hors ligne restent à vérifier (#216, #219) |
+| Import d'élèves | `POST /api/students/import`, `POST /api/schools/{slug}/students/import` | L'ancienne route reste historique ; l'endpoint tenant-scoped est livré par PR #268 fusionnée (`9ef3679`). Prévisualisation, reprise idempotente et rapport d'erreurs restent à valider (#222) |
 | Admissions candidat | API d'authentification, candidature, documents et notifications | Endpoints présents ; workflow UI complet post-MVP selon le cadrage produit (#144, #174–#181) |
+| Support établissement | `/api/schools/{slug}/support/tickets/*`, `/api/schools/{slug}/support/incidents/*`, `/api/support/requests/*` et `/api/support/grants/*` | API tickets/incidents tenant-scoped livrées par PR #282 ; UI, pièces jointes, notifications et exercice réel non démontrés (#237, #243) |
 
 ## Risques et limites
 
