@@ -156,3 +156,12 @@ test("transient membership database errors fail closed", () => {
     membershipErrorCode: "42501",
   }), { kind: "denied" });
 });
+
+test("an explicit suspended membership cannot fall back to legacy admin access", () => {
+  assert.deepEqual(resolveSchoolMembership({
+    platformRole: "admin",
+    platformRoleActive: true,
+    membership: membership(schoolA, "teacher", "suspended"),
+    membershipErrorCode: "PGRST205",
+  }), { kind: "denied" });
+});
