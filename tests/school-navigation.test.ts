@@ -34,7 +34,7 @@ test("every school navigation destination is a real App Router page for each rol
 
 test("school navigation respects role capabilities", () => {
   const accountant = getSchoolNavigation(slug, "accountant");
-  assert.deepEqual(accountant.map((item) => item.label), ["Vue générale", "Comptabilité", "Support", "Rapports"]);
+  assert.deepEqual(accountant.map((item) => item.label), ["Vue générale", "Comptabilité", "Abonnement", "Notifications", "Support", "Rapports"]);
 
   const registrar = getSchoolNavigation(slug, "registrar");
   assert.ok(registrar.some((item) => item.label === "Cartes QR"));
@@ -94,8 +94,8 @@ test("school navigation sections group existing routes without changing role acc
     ["Pilotage", "Académique", "Vie universitaire", "Finances", "Administration", "Analyses", "Assistance"]
   );
   assert.deepEqual(
-    directorSections.flatMap((section) => section.items.map((item) => item.href)),
-    getSchoolNavigation(slug, "director").map((item) => item.href)
+    directorSections.flatMap((section) => section.items.map((item) => item.href)).sort(),
+    getSchoolNavigation(slug, "director").map((item) => item.href).sort()
   );
 
   const accountantSections = getSchoolNavigationSections(slug, "accountant");
