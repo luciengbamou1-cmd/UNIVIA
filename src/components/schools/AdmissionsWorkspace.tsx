@@ -324,7 +324,7 @@ export default function AdmissionsWorkspace({ slug }: { slug: string }) {
           </table>
         </div>
         {loading ? <p className={styles.hint}>Chargement des candidatures…</p> : null}
-        <p className={styles.hint} style={{ marginTop: 12 }}>La liste affiche jusqu'à 50 dossiers par requête. Le tri, la recherche et la pagination complète pourront être étendus dans une étape dédiée.</p>
+        <p className={styles.hint} style={{ marginTop: 12 }}>La liste affiche jusqu&apos;à 50 dossiers par requête. Le tri, la recherche et la pagination complète pourront être étendus dans une étape dédiée.</p>
       </div>
 
       {detailLoading ? <div className={styles.panel}><p className={styles.empty}>Chargement du dossier…</p></div> : null}
