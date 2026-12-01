@@ -51,6 +51,11 @@ export async function POST(request: NextRequest, context: Context) {
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const { access } = auth;
+  const respond = (payload: unknown, status = 200) => {
+    const response = NextResponse.json(payload, { status });
+    if (access.session) setSessionCookies(response, access.session);
+    return response;
+  };
   if (!roleCanAccess(access.role, "academic_write")) {
     return NextResponse.json({ error: "permission_scolarite_requise" }, { status: 403 });
   }
@@ -83,6 +88,7 @@ export async function POST(request: NextRequest, context: Context) {
   const errors: Array<{ row: number; error: string }> = [];
   const seenCodes = new Set<string>();
   const normalized: NormalizedRow[] = [];
+  const sourceRowsByCode = new Map<string, number[]>();
 
   (body.rows as ImportRow[]).forEach((row, index) => {
     if (!row || typeof row !== "object" || Array.isArray(row)) {
@@ -112,7 +118,10 @@ export async function POST(request: NextRequest, context: Context) {
     if (email === undefined) errors.push({ row: index + 2, error: "email_invalide" });
     if (telephone === undefined) errors.push({ row: index + 2, error: "telephone_invalide" });
     if (code && seenCodes.has(code)) errors.push({ row: index + 2, error: "doublon_dans_le_fichier" });
-    if (code) seenCodes.add(code);
+    if (code) {
+      seenCodes.add(code);
+      sourceRowsByCode.set(code, [...(sourceRowsByCode.get(code) ?? []), index + 2]);
+    }
 
     if (nom && prenom !== undefined && code && UUID.test(classeId) &&
         email !== undefined && telephone !== undefined) {
@@ -154,30 +163,31 @@ export async function POST(request: NextRequest, context: Context) {
   const validClassIds = new Set((classes ?? []).map((item) => item.id));
   normalized.forEach((row) => {
     if (!validClassIds.has(row.classe_id)) {
-      const sourceIndex = (body.rows as ImportRow[]).findIndex((item) => item?.code_qr === row.code_qr);
-      errors.push({ row: sourceIndex + 2, error: "classe_inconnue_ou_incompatible" });
+      const sourceRow = sourceRowsByCode.get(row.code_qr)?.[0] ?? 0;
+      errors.push({ row: sourceRow, error: "classe_inconnue_ou_incompatible" });
     }
   });
 
   const existingCodes = new Set((existing ?? []).map((item) => item.code_qr));
   normalized.forEach((row) => {
     if (existingCodes.has(row.code_qr)) {
-      const sourceIndex = (body.rows as ImportRow[]).findIndex((item) => item?.code_qr === row.code_qr);
-      errors.push({ row: sourceIndex + 2, error: "matricule_deja_existant" });
+      const sourceRow = sourceRowsByCode.get(row.code_qr)?.[0] ?? 0;
+      errors.push({ row: sourceRow, error: "matricule_deja_existant" });
     }
   });
 
   if (errors.length > 0) {
-    return NextResponse.json({
+    return respond({
       error: "import_refuse",
       total: body.rows.length,
-      validRows: Math.max(0, normalized.length - errors.length),
+      validRows: 0,
+      invalidRows: body.rows.length,
       errors,
-    }, { status: 422 });
+    }, 422);
   }
 
   if (body.mode === "preview") {
-    return NextResponse.json({
+    return respond({
       ok: true,
       preview: true,
       total: normalized.length,
@@ -191,16 +201,14 @@ export async function POST(request: NextRequest, context: Context) {
     .select("id");
 
   if (error) {
-    return NextResponse.json({
+    return respond({
       error: error.code === "23505" ? "matricule_deja_existant" : "import_impossible",
-    }, { status: error.code === "23505" ? 409 : 500 });
+    }, error.code === "23505" ? 409 : 500);
   }
 
-  const response = NextResponse.json({
+  return respond({
     ok: true,
     imported: data?.length ?? 0,
     total: normalized.length,
-  }, { status: 201 });
-  if (access.session) setSessionCookies(response, access.session);
-  return response;
+  }, 201);
 }
