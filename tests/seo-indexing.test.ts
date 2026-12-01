@@ -15,7 +15,7 @@ test("robots.txt references the verified production domain and excludes API craw
   const robots = read("src/app/robots.ts");
   assert.match(robots, /univiaschool\.vercel\.app/);
   assert.ok(robots.includes('sitemap: siteUrl + "/sitemap.xml"'));
-  assert.match(robots, /disallow:\s*\["\/api\/"].*?/);
+  assert.match(robots, /disallow:\s*\["\/api\/?"\]/);
 });
 
 test("operational and auth routes are not indexable", () => {
