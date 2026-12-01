@@ -30,7 +30,8 @@ export default function Hero() {
           </div>
         </div>
 
-        <div className={styles.visual} aria-hidden="true">\n          <div style={{ position: "absolute", zIndex: 2, top: 8, left: 8, padding: "4px 8px", borderRadius: 6, background: "rgba(255,255,255,.92)", color: "#45556b", fontSize: 10, fontWeight: 700, letterSpacing: ".04em" }}>APERÇU ILLUSTRATIF · DONNÉES FICTIVES</div>
+        <div className={styles.visual} aria-hidden="true">
+          <div style={{ position: "absolute", zIndex: 2, top: 8, left: 8, padding: "4px 8px", borderRadius: 6, background: "rgba(255,255,255,.92)", color: "#45556b", fontSize: 10, fontWeight: 700, letterSpacing: ".04em" }}>APERÇU ILLUSTRATIF · DONNÉES FICTIVES</div>
           <div className={styles.deviceFrame}>
             <div className={styles.deviceHeader}>
               <div className={styles.dots}>
