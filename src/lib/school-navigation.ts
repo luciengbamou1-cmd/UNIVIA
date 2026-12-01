@@ -30,7 +30,7 @@ export function getSchoolNavigation(slug: string, role: SchoolRole): SchoolNavig
       ? [{ href: `/${slug}/school-life`, label: role === "teacher" ? "Mon espace pédagogique" : "Scolarité" }]
       : []),
     ...(roleCanAccess(role, "finance_read")
-      ? [{ href: `/${slug}/accounting`, label: "Comptabilité" }]
+      ? [{ href: `/${slug}/accounting`, label: "Comptabilité" }, { href: `/${slug}/subscription`, label: "Abonnement" }]
       : []),
     { href: `/${slug}/support`, label: "Support" },
     ...(canManagePersonnel
@@ -71,7 +71,7 @@ export function getSchoolNavigationSections(
         ? "Académique"
         : item.href.endsWith("/attendance") || item.href.endsWith("/qr-cards") || item.href.endsWith("/school-life")
           ? "Vie universitaire"
-          : item.href.endsWith("/accounting")
+          : item.href.endsWith("/accounting") || item.href.endsWith("/subscription")
             ? "Finances"
             : item.href.endsWith("/team") || item.href.endsWith("/settings")
               ? "Administration"
