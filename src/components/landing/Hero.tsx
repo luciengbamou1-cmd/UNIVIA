@@ -11,14 +11,14 @@ export default function Hero() {
 
       <div className={styles.container}>
         <div className={styles.content}>
-          <p className={styles.eyebrow}>Système de gestion des présences scolaires</p>
+          <p className={styles.eyebrow}>Outil de suivi des présences pour les établissements d’enseignement</p>
           <h1 id="hero-title" className={styles.title}>
-            Le suivi des présences scolaires, simplement et intelligemment.
+            Le suivi des présences, dans un cadre pensé pour votre établissement.
           </h1>
           <p className={styles.subtitle}>
-            UNIVIA modernise le pointage scolaire grâce aux cartes QR code, au
-            suivi en temps réel des présences et à un tableau de bord centralisé
-            pour les établissements.
+            UNIVIA réunit le pointage QR, le suivi des présences et des outils de gestion
+            autour du dossier de l’établissement. Le périmètre du pilote est
+            volontairement limité aux opérations essentielles.
           </p>
           <div className={styles.actions}>
             <Link href="#fonctionnalites" className={`${styles.btn} ${styles.btnPrimary}`}>
@@ -30,7 +30,7 @@ export default function Hero() {
           </div>
         </div>
 
-        <div className={styles.visual} aria-hidden="true">
+        <div className={styles.visual} aria-hidden="true">\n          <div style={{ position: "absolute", zIndex: 2, top: 8, left: 8, padding: "4px 8px", borderRadius: 6, background: "rgba(255,255,255,.92)", color: "#45556b", fontSize: 10, fontWeight: 700, letterSpacing: ".04em" }}>APERÇU ILLUSTRATIF · DONNÉES FICTIVES</div>
           <div className={styles.deviceFrame}>
             <div className={styles.deviceHeader}>
               <div className={styles.dots}>
@@ -52,19 +52,19 @@ export default function Hero() {
                 <div className={styles.previewStats}>
                   <div className={styles.statCard}>
                     <span className={styles.statLabel}>Effectif</span>
-                    <span className={styles.statValue}>1 247</span>
+                    <span className={styles.statValue}>—</span>
                   </div>
                   <div className={styles.statCard}>
                     <span className={styles.statLabel}>Présents</span>
-                    <span className={styles.statValue}>1 156</span>
+                    <span className={styles.statValue}>—</span>
                   </div>
                   <div className={styles.statCard}>
                     <span className={styles.statLabel}>Scans</span>
-                    <span className={styles.statValue}>98</span>
+                    <span className={styles.statValue}>—</span>
                   </div>
                   <div className={styles.statCard}>
                     <span className={styles.statLabel}>Cours</span>
-                    <span className={styles.statValue}>24</span>
+                    <span className={styles.statValue}>—</span>
                   </div>
                 </div>
                 <div className={styles.previewTable}>
@@ -77,35 +77,35 @@ export default function Hero() {
                     <span>Absents</span>
                   </div>
                   <div className={styles.tableRow}>
-                    <span>6ème A</span>
-                    <span>Mathématiques</span>
-                    <span>Salle 101</span>
-                    <span>08:00-09:00</span>
-                    <span className={styles.present}>42/45</span>
+                    <span>Groupe A</span>
+                    <span>Cours 1</span>
+                    <span>Salle —</span>
+                    <span>Horaire —</span>
+                    <span className={styles.present}>—</span>
+                    <span className={styles.absent}>—</span>
+                  </div>
+                  <div className={styles.tableRow}>
+                    <span>Groupe B</span>
+                    <span>Cours 2</span>
+                    <span>Salle —</span>
+                    <span>Horaire —</span>
+                    <span className={styles.present}>—</span>
+                    <span className={styles.absent}>—</span>
+                  </div>
+                  <div className={styles.tableRow}>
+                    <span>Groupe C</span>
+                    <span>Cours 3</span>
+                    <span>Salle —</span>
+                    <span>Horaire —</span>
+                    <span className={styles.present}>—</span>
                     <span className={styles.absent}>3</span>
                   </div>
                   <div className={styles.tableRow}>
-                    <span>Terminale S</span>
-                    <span>Physique</span>
-                    <span>Labo 2</span>
-                    <span>09:00-10:00</span>
-                    <span className={styles.present}>28/30</span>
-                    <span className={styles.absent}>2</span>
-                  </div>
-                  <div className={styles.tableRow}>
-                    <span>4ème B</span>
-                    <span>Français</span>
-                    <span>Salle 204</span>
-                    <span>10:00-11:00</span>
-                    <span className={styles.present}>35/38</span>
-                    <span className={styles.absent}>3</span>
-                  </div>
-                  <div className={styles.tableRow}>
-                    <span>5ème C</span>
-                    <span>Histoire-Géo</span>
-                    <span>Salle 108</span>
-                    <span>11:00-12:00</span>
-                    <span className={styles.present}>40/42</span>
+                    <span>Groupe D</span>
+                    <span>Cours 4</span>
+                    <span>Salle —</span>
+                    <span>Horaire —</span>
+                    <span className={styles.present}>—</span>
                     <span className={styles.absent}>2</span>
                   </div>
                 </div>
@@ -135,10 +135,10 @@ export default function Hero() {
                 <div className={styles.scannerResult}>
                   <div className={styles.resultAvatar} />
                   <div className={styles.resultInfo}>
-                    <div className={styles.resultName}>Mamadou Diallo</div>
-                    <div className={styles.resultClass}>6ème A • Mathématiques</div>
+                    <div className={styles.resultName}>Étudiant fictif</div>
+                    <div className={styles.resultClass}>Groupe A • Cours 1</div>
                   </div>
-                  <div className={`${styles.resultStatus} ${styles.success}`}>Présence confirmée</div>
+                  <div className={`${styles.resultStatus} ${styles.success}`}>Exemple d’état</div>
                 </div>
                 <div className={styles.scannerNav}>
                   <button className={styles.navItem} aria-label="Accueil" />
