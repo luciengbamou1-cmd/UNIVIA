@@ -14,7 +14,6 @@ import {
   synchroniser,
   type FileItem,
   type FileStore,
-  type QueueOrigin,
 } from "../lib/queue";
 import type { ScanEtat } from "../lib/scanStatus";
 import { identiteScannerCourante, pointer, rejouerPointage } from "../services/api";
