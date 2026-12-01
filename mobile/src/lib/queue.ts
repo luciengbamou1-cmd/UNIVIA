@@ -3,13 +3,17 @@
  * Les données en attente ne sont jamais présentées comme des présences validées.
  */
 
+export type QueueOrigin = { userId: string; schoolSlug: string };
+
 export type FileItem = {
   id: string;
+  /** Immutable account/tenant that created this local pointage. Missing on legacy entries. */
+  origin?: QueueOrigin;
   code_qr: string;
   cours: string;
   salle?: string;
   at: string;
-  etat: "en_attente" | "confirme" | "rejete";
+  etat: "en_attente" | "confirme" | "rejete" | "quarantaine";
   note?: string;
   eleve?: string;
   cours_nom?: string;
@@ -25,10 +29,12 @@ const REJETS_DEFINITIFS = new Set(["qr_invalide"]);
 
 export function nouvelleEntree(
   id: string,
-  scan: { code_qr: string; cours: string; salle?: string; at: string }
+  scan: { code_qr: string; cours: string; salle?: string; at: string },
+  origin?: QueueOrigin
 ): FileItem {
   return {
     id,
+    origin,
     code_qr: scan.code_qr.toUpperCase(),
     cours: scan.cours,
     salle: scan.salle,
@@ -72,6 +78,7 @@ export function resumeFile(items: FileItem[]) {
     synchronisables: nombreEnAttenteAvecCours(items),
     confirmes: items.filter((item) => item.etat === "confirme").length,
     rejetes: items.filter((item) => item.etat === "rejete").length,
+    enQuarantaine: items.filter((item) => item.etat === "quarantaine").length,
     derniereActivite: items.reduce<string | null>(
       (latest, item) => (!latest || item.at > latest ? item.at : latest),
       null
@@ -85,14 +92,33 @@ export function resumeFile(items: FileItem[]) {
  */
 export async function synchroniser(
   items: FileItem[],
-  replay: (item: FileItem) => Promise<"confirme" | "doublon" | "rejete_definitif" | "reessayer">
+  replay: (item: FileItem) => Promise<"confirme" | "doublon" | "rejete_definitif" | "reessayer" | "contexte_invalide">,
+  currentOrigin: QueueOrigin | null
 ): Promise<{ items: FileItem[]; synchronises: number }> {
   let synchronises = 0;
   let blocked = false;
   const out: FileItem[] = [];
 
   for (const item of items) {
-    if (item.etat !== "en_attente" || !item.cours || blocked) {
+    if (item.etat !== "en_attente" || blocked) {
+      out.push(item);
+      continue;
+    }
+
+    if (!item.origin) {
+      out.push({ ...item, etat: "quarantaine", note: "Origine du compte/établissement inconnue : synchronisation bloquée." });
+      continue;
+    }
+    if (!currentOrigin) {
+      out.push(item);
+      blocked = true;
+      continue;
+    }
+    if (item.origin.userId !== currentOrigin.userId || item.origin.schoolSlug !== currentOrigin.schoolSlug) {
+      out.push({ ...item, etat: "quarantaine", note: "Autre compte ou établissement : pointage isolé, jamais rejoué automatiquement." });
+      continue;
+    }
+    if (!item.cours) {
       out.push(item);
       continue;
     }
@@ -107,6 +133,8 @@ export async function synchroniser(
       synchronises++;
     } else if (result === "rejete_definitif") {
       out.push({ ...item, etat: "rejete" });
+    } else if (result === "contexte_invalide") {
+      out.push({ ...item, etat: "quarantaine", note: "Le compte/établissement courant ne correspond pas à l'origine du pointage." });
     } else {
       out.push({ ...item, essais: item.essais + 1 });
       blocked = true;

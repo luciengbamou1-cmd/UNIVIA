@@ -31,18 +31,21 @@ const FILTRES: Array<{ id: FiltreStatut; label: string }> = [
   { id: "confirme", label: "Confirmés" },
   { id: "en_attente", label: "En attente" },
   { id: "rejete", label: "Rejetés" },
+  { id: "quarantaine", label: "Isolés" },
 ];
 
 const ETAT_LIBELLE: Record<LocalItem["etat"], string> = {
   en_attente: "EN ATTENTE",
   confirme: "CONFIRMÉ",
   rejete: "REJETÉ",
+  quarantaine: "ISOLÉ",
 };
 
 const ETAT_COULEUR: Record<LocalItem["etat"], string> = {
   en_attente: theme.warn,
   confirme: theme.success,
   rejete: theme.danger,
+  quarantaine: theme.warnInk,
 };
 
 function dateLisible(value: string) {
@@ -164,10 +167,19 @@ export function HistoriqueScreen() {
           <Text style={[s.summaryNumber, { color: theme.danger }]}>{summary?.rejetes ?? 0}</Text>
           <Text style={s.summaryLabel}>Rejetés</Text>
         </View>
+        <View style={s.summaryCell}>
+          <Text style={[s.summaryNumber, { color: theme.warnInk }]}>{summary?.enQuarantaine ?? 0}</Text>
+          <Text style={s.summaryLabel}>Isolés</Text>
+        </View>
       </View>
 
       <Text style={s.syncMeta}>{horodatageCourt(summary?.derniereSynchronisation ?? null)}</Text>
 
+      {summary && summary.enQuarantaine > 0 ? (
+        <Text style={s.pendingInfo}>
+          {summary.enQuarantaine} pointage(s) isolé(s) : origine absente ou autre compte/établissement. Aucun ne sera synchronisé automatiquement ; les données restent conservées sur cet appareil.
+        </Text>
+      ) : null}
       {message ? <Text style={s.message}>{message}</Text> : null}
 
       {summary && summary.synchronisables > 0 ? (

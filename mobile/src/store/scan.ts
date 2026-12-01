@@ -16,7 +16,7 @@ import {
   type FileStore,
 } from "../lib/queue";
 import type { ScanEtat } from "../lib/scanStatus";
-import { pointer, rejouerPointage } from "../services/api";
+import { identiteScannerCourante, pointer, rejouerPointage } from "../services/api";
 
 export type LocalItem = FileItem;
 export type ResumeLocal = ReturnType<typeof resumeFile> & { derniereSynchronisation: string | null };
@@ -32,7 +32,12 @@ function estFileItem(value: unknown): value is FileItem {
     typeof item.code_qr === "string" &&
     typeof item.cours === "string" &&
     typeof item.at === "string" &&
-    (item.etat === "en_attente" || item.etat === "confirme" || item.etat === "rejete") &&
+    (item.etat === "en_attente" || item.etat === "confirme" || item.etat === "rejete" || item.etat === "quarantaine") &&
+    (item.origin === undefined ||
+      (typeof item.origin === "object" &&
+        item.origin !== null &&
+        typeof item.origin.userId === "string" &&
+        typeof item.origin.schoolSlug === "string")) &&
     typeof item.essais === "number"
   );
 }
@@ -68,9 +73,14 @@ export async function mettreEnAttente(
   selection?: { coursId: string; coursNom: string; salle?: string }
 ): Promise<ScanEtat> {
   return serialiserMutation(async () => {
+    const origin = await identiteScannerCourante();
+    if (!origin) return { kind: "session_expiree" };
     const items = await asyncStore.load();
+    const sameOrigin = (item: FileItem) =>
+      item.origin?.userId === origin.userId &&
+      item.origin?.schoolSlug === origin.schoolSlug;
     const coursId = selection?.coursId ?? "";
-    if (dejaEnAttente(items, codeQr, coursId || undefined)) {
+    if (dejaEnAttente(items.filter(sameOrigin), codeQr, coursId || undefined)) {
       return { kind: "deja_en_attente" };
     }
 
@@ -80,7 +90,7 @@ export async function mettreEnAttente(
         cours: coursId,
         salle: selection?.salle,
         at: new Date().toISOString(),
-      }),
+      }, origin),
       cours_nom: selection?.coursNom,
     };
     await asyncStore.save([...items, entry]);
@@ -101,11 +111,15 @@ export async function enregistrerScan(
 
   if (etat.kind === "confirmee" || etat.kind === "doublon") {
     try {
+      const origin = await identiteScannerCourante();
+      if (!origin) return etat;
       await serialiserMutation(async () => {
       const items = await asyncStore.load();
       const coursId = selection?.coursId ?? "";
       const courseId = etat.coursId ?? coursId;
       const unresolved = items.map((item) =>
+        item.origin?.userId === origin.userId &&
+        item.origin?.schoolSlug === origin.schoolSlug &&
         item.etat === "en_attente" && !item.cours && item.code_qr === codeQr.toUpperCase()
           ? {
               ...item,
@@ -132,7 +146,7 @@ export async function enregistrerScan(
             cours: courseId,
             salle: selection?.salle,
             at: new Date().toISOString(),
-          }),
+          }, origin),
           etat: "confirme",
           eleve: etat.eleve,
           cours_nom: etat.cours ?? selection?.coursNom,
@@ -156,7 +170,8 @@ export async function synchroniserFile(): Promise<number> {
     const items = await asyncStore.load();
     if (nombreEnAttenteAvecCours(items) === 0) return 0;
 
-    const { items: next, synchronises } = await synchroniser(items, rejouerPointage);
+    const currentOrigin = await identiteScannerCourante();
+    const { items: next, synchronises } = await synchroniser(items, rejouerPointage, currentOrigin);
     await asyncStore.save(next);
     await AsyncStorage.setItem(SYNC_KEY, new Date().toISOString());
     emitChange();

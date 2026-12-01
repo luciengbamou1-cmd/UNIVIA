@@ -89,10 +89,11 @@ VC.api = (function () {
   const isOnline = () => navigator.onLine !== false;
 
   // ------------------------------------------------------------ HTTP base
-  // A school membership switches operational requests to school-scoped APIs.
-  // Legacy ADMIN/DEV accounts without a school membership keep the legacy path.
+  // Every operational request requires a validated school membership.
+  // Never fall back to a legacy unscoped endpoint when tenant context is absent.
   let tenantContextChecked = false;
   let tenantSlug = null;
+  let tenantUserId = null;
 
   async function schoolScopedUrl(url) {
     const queryAt = url.search(/[?#]/);
@@ -115,19 +116,23 @@ VC.api = (function () {
         if (!response.ok) return null;
         const body = await response.json();
         const slug = body && body.school && body.school.slug;
+        const userId = body && body.user && body.user.id;
         tenantSlug = typeof slug === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)
           ? slug
           : null;
-        tenantContextChecked = true;
+        tenantUserId = typeof userId === "string" &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)
+          ? userId
+          : null;
+        tenantContextChecked = Boolean(tenantSlug && tenantUserId);
       } catch {
         // Do not fall back to an unscoped endpoint when school context is unknown.
         return null;
       }
     }
 
-    return tenantSlug
-      ? "/api/schools/" + encodeURIComponent(tenantSlug) + tenantRoute + suffix
-      : url;
+    if (!tenantSlug) return null;
+    return "/api/schools/" + encodeURIComponent(tenantSlug) + tenantRoute + suffix;
   }
 
   async function apiFetch(url, options) {
@@ -182,6 +187,7 @@ VC.api = (function () {
       this.selected = null;
       tenantContextChecked = false;
       tenantSlug = null;
+      tenantUserId = null;
       emit();
     },
 
@@ -252,10 +258,18 @@ VC.api = (function () {
         state: "pending",
         tries: 0,
         note: "",
+        schoolSlug: tenantSlug,
+        userId: tenantUserId,
       };
-      // anti-doublon local : déjà en attente pour ce cours+code → pas de 2e entrée
+      // Une file est isolée par compte et établissement, même sur un appareil partagé.
+      if (!tenantSlug || !tenantUserId) return { status: "session" };
       const pend = await pendingRecords();
-      const already = pend.find((r) => r.code === item.code && r.cours === item.cours);
+      const already = pend.find((r) =>
+        r.schoolSlug === tenantSlug &&
+        r.userId === tenantUserId &&
+        r.code === item.code &&
+        r.cours === item.cours
+      );
       if (already) return { status: "pending-dup" };
       await queuePut(item);
       emit();
@@ -264,15 +278,28 @@ VC.api = (function () {
 
     // ---------- file hors ligne ----------
     pendingCount: async () => (await pendingRecords()).length,
+    quarantinedCount: async () => (await allRecords()).filter((r) => r.state === "quarantined").length,
     isOnline,
     listRecent: async () => (await allRecords()).slice(0, 8),
 
     /** Rejoue la file : doublon serveur = confirmé ; rejet définitif = rejeté. */
     async flushQueue() {
-      if (!isOnline() || !this.selected) return { synced: 0 };
+      if (!isOnline() || !this.selected || !tenantSlug || !tenantUserId) return { synced: 0 };
       const pending = await pendingRecords();
       let synced = 0;
       for (const item of pending) {
+        if (!item.schoolSlug || !item.userId) {
+          item.state = "quarantined";
+          item.note = "Origine du compte/établissement inconnue : synchronisation bloquée.";
+          await queuePut(item);
+          continue;
+        }
+        if (item.schoolSlug !== tenantSlug || item.userId !== tenantUserId) {
+          item.state = "quarantined";
+          item.note = "Autre compte ou établissement : pointage isolé, jamais rejoué automatiquement.";
+          await queuePut(item);
+          continue;
+        }
         try {
           const payload = { code_qr: item.code, cours: item.cours };
           if (item.salle) payload.salle = item.salle;

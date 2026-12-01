@@ -24,9 +24,11 @@ function storeVirtuel(initial: FileItem[] = []): { store: FileStore; items: File
 }
 
 const scan = { code_qr: "vc-001", cours: "co-1", salle: "B12", at: "2026-11-14T08:05:00Z" };
+const origin = { userId: "11111111-1111-4111-8111-111111111111", schoolSlug: "universite-alpha" };
+const otherOrigin = { userId: "22222222-2222-4222-8222-222222222222", schoolSlug: "institut-beta" };
 
 test("nouvelleEntree normalise le QR et démarre en attente", () => {
-  const entry = nouvelleEntree("id-1", scan);
+  const entry = nouvelleEntree("id-1", scan, origin);
   assert.equal(entry.code_qr, "VC-001");
   assert.equal(entry.etat, "en_attente");
 });
@@ -41,8 +43,8 @@ test("dejaEnAttente empêche les doublons locaux par code et cours", () => {
 
 test("résumé distingue les entrées synchronisables des scans sans cours", () => {
   const a = nouvelleEntree("id-1", scan);
-  const b = nouvelleEntree("id-2", { ...scan, code_qr: "VC-002", cours: "" });
-  const c = { ...nouvelleEntree("id-3", scan), etat: "confirme" as const };
+  const b = nouvelleEntree("id-2", { ...scan, code_qr: "VC-002", cours: "" }, origin);
+  const c = { ...nouvelleEntree("id-3", scan, origin), etat: "confirme" as const };
   const items = [a, b, c];
   assert.equal(nombreEnAttente(items), 2);
   assert.equal(nombreEnAttenteAvecCours(items), 1);
@@ -52,30 +54,31 @@ test("résumé distingue les entrées synchronisables des scans sans cours", () 
     synchronisables: 1,
     confirmes: 1,
     rejetes: 0,
+    enQuarantaine: 0,
     derniereActivite: scan.at,
   });
 });
 
 test("synchroniser : doublon serveur = confirmé", async () => {
-  const entry = nouvelleEntree("id-1", scan);
-  const result = await synchroniser([entry], async () => "doublon");
+  const entry = nouvelleEntree("id-1", scan, origin);
+  const result = await synchroniser([entry], async () => "doublon", origin);
   assert.equal(result.synchronises, 1);
   assert.equal(result.items[0].etat, "confirme");
   assert.ok(result.items[0].note?.includes("doublon"));
 });
 
 test("synchroniser : rejet définitif reste visible comme rejeté", async () => {
-  const entry = nouvelleEntree("id-1", scan);
-  const result = await synchroniser([entry], async () => "rejete_definitif");
+  const entry = nouvelleEntree("id-1", scan, origin);
+  const result = await synchroniser([entry], async () => "rejete_definitif", origin);
   assert.equal(result.synchronises, 0);
   assert.equal(result.items[0].etat, "rejete");
 });
 
 test("synchroniser : perte réseau conserve l'entrée et arrête la file", async () => {
-  const a = nouvelleEntree("id-1", scan);
-  const b = nouvelleEntree("id-2", { ...scan, code_qr: "VC-002" });
+  const a = nouvelleEntree("id-1", scan, origin);
+  const b = nouvelleEntree("id-2", { ...scan, code_qr: "VC-002" }, origin);
   let calls = 0;
-  const result = await synchroniser([a, b], async () => { calls++; return "reessayer"; });
+  const result = await synchroniser([a, b], async () => { calls++; return "reessayer"; }, origin);
   assert.equal(result.synchronises, 0);
   assert.equal(calls, 1);
   assert.equal(result.items[0].essais, 1);
@@ -86,23 +89,23 @@ test("synchroniser : perte réseau conserve l'entrée et arrête la file", async
 test("un scan hors ligne sans cours n'est jamais attribué à une séance ultérieure", async () => {
   const unresolved = nouvelleEntree("id-unresolved", {
     code_qr: "VC-UNRESOLVED", cours: "", at: "2026-11-23T08:05:00Z",
-  });
+  }, origin);
   let calls = 0;
-  const result = await synchroniser([unresolved], async () => { calls++; return "confirme"; });
+  const result = await synchroniser([unresolved], async () => { calls++; return "confirme"; }, origin);
   assert.equal(calls, 0);
   assert.equal(result.synchronises, 0);
   assert.equal(result.items[0].etat, "en_attente");
 });
 
 test("les entrées déjà confirmées ou rejetées ne sont pas rejouées", async () => {
-  const confirmed: FileItem = { ...nouvelleEntree("id-1", scan), etat: "confirme" };
-  const rejected: FileItem = { ...nouvelleEntree("id-2", scan), etat: "rejete" };
-  const pending = nouvelleEntree("id-3", { ...scan, code_qr: "VC-003" });
+  const confirmed: FileItem = { ...nouvelleEntree("id-1", scan, origin), etat: "confirme" };
+  const rejected: FileItem = { ...nouvelleEntree("id-2", scan, origin), etat: "rejete" };
+  const pending = nouvelleEntree("id-3", { ...scan, code_qr: "VC-003" }, origin);
   let calls = 0;
   const result = await synchroniser([confirmed, rejected, pending], async () => {
     calls++;
     return "confirme";
-  });
+  }, origin);
   assert.equal(calls, 1);
   assert.equal(result.synchronises, 1);
 });
@@ -118,6 +121,35 @@ test("estRejetDefinitif : seul qr_invalide est définitif", () => {
 
 test("FileStore virtuel conserve les entrées", async () => {
   const store = storeVirtuel();
-  await store.store.save([nouvelleEntree("id-1", scan)]);
+  await store.store.save([nouvelleEntree("id-1", scan, origin)]);
   assert.equal((await store.store.load())[0].id, "id-1");
+});
+
+
+test("les anciens éléments sans origine sont isolés sans tentative de replay", async () => {
+  const legacy = nouvelleEntree("legacy", scan);
+  let calls = 0;
+  const result = await synchroniser([legacy], async () => { calls++; return "confirme"; }, origin);
+  assert.equal(calls, 0);
+  assert.equal(result.synchronises, 0);
+  assert.equal(result.items[0].etat, "quarantaine");
+  assert.match(result.items[0].note ?? "", /origine.*inconnue/i);
+});
+
+test("un scan d'un autre compte ou établissement est isolé et conservé", async () => {
+  const foreign = nouvelleEntree("foreign", scan, otherOrigin);
+  let calls = 0;
+  const result = await synchroniser([foreign], async () => { calls++; return "confirme"; }, origin);
+  assert.equal(calls, 0);
+  assert.equal(result.items[0].etat, "quarantaine");
+  assert.equal(result.items[0].origin?.schoolSlug, "institut-beta");
+  assert.equal(result.items[0].origin?.userId, otherOrigin.userId);
+});
+
+test("sans identité serveur courante, les scans liés restent en attente et ne sont pas rejoués", async () => {
+  const entry = nouvelleEntree("uncertain", scan, origin);
+  let calls = 0;
+  const result = await synchroniser([entry], async () => { calls++; return "confirme"; }, null);
+  assert.equal(calls, 0);
+  assert.equal(result.items[0].etat, "en_attente");
 });
