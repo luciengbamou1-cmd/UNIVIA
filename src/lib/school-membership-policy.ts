@@ -87,6 +87,11 @@ export function resolveSchoolMembership(
     return input.platformRoleActive ? { kind: "platform_dev" } : { kind: "denied" };
   }
 
+  // Explicit suspension always revokes access, even if another query field
+  // also reports an error.
+  const membership = input.membership;
+  if (membership && membership.status !== "active") return { kind: "denied" };
+
   if (input.membershipErrorCode) {
     const membershipTableMissing =
       input.membershipErrorCode === "PGRST205" || input.membershipErrorCode === "42P01";
@@ -96,8 +101,7 @@ export function resolveSchoolMembership(
     return { kind: "denied" };
   }
 
-  const membership = input.membership;
-  if (!membership || membership.status !== "active") return { kind: "denied" };
+  if (!membership) return { kind: "denied" };
   if (!SCHOOL_MEMBER_ROLES.includes(membership.role as SchoolMemberRole)) {
     return { kind: "denied" };
   }
