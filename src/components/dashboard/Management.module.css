@@ -366,3 +366,50 @@
   .tabList { width: 100%; }
   .tab, .tabActive { flex: 1; }
 }
+
+.statusActive {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--univia-success-bg);
+  color: var(--univia-success);
+  font-size: 10px;
+  font-weight: 750;
+}
+.statusSuspended {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--univia-danger-bg);
+  color: var(--univia-danger);
+  font-size: 10px;
+  font-weight: 750;
+}
+.planQuotaValue {
+  display: block;
+  margin-top: 5px;
+  color: var(--univia-navy);
+  font-size: 20px;
+  font-weight: 760;
+  letter-spacing: -.025em;
+  font-variant-numeric: tabular-nums;
+}
+.moduleList {
+  display: grid;
+  border: 1px solid var(--univia-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.moduleRow {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 13px;
+  border-bottom: 1px solid #EDF1F5;
+  background: #fff;
+}
+.moduleRow:last-child { border-bottom: 0; }
