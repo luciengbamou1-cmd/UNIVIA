@@ -141,7 +141,7 @@ export async function enregistrerScan(
             cours: courseId,
             salle: selection?.salle,
             at: new Date().toISOString(),
-          }),
+          }, origin),
           etat: "confirme",
           eleve: etat.eleve,
           cours_nom: etat.cours ?? selection?.coursNom,
