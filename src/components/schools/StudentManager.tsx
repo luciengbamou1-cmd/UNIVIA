@@ -244,7 +244,7 @@ export default function StudentManager({ slug, classes }: { slug: string; classe
             <button className={styles.buttonSecondary} type="button" onClick={() => setPage((value) => Math.min(totalPages, value + 1))} disabled={page >= totalPages || loading}>Suivant</button>
           </div>
         </div>
-        <p className={styles.hint}>La consultation des dossiers archivés est disponible. La modification et l'archivage ne sont pas encore exposés dans cette interface.</p>
+        <p className={styles.hint}>La consultation des dossiers archivés est disponible. La modification et l&apos;archivage ne sont pas encore exposés dans cette interface.</p>
       </div>
     </section>
   );
