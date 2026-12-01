@@ -1,6 +1,7 @@
 export type AuthUserLookupRecord = {
   id: string;
   email?: string | null;
+  email_confirmed_at?: string | null;
 };
 
 export type AuthUserLookupPage = {
