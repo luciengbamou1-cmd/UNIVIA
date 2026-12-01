@@ -153,13 +153,13 @@ export default function SubscriptionWorkspace({ slug }: { slug: string }) {
         <button type="button" className={styles.buttonSecondary} onClick={() => void load()} disabled={loading}>Actualiser</button>
       </div>
       {error ? <p role="alert" className={styles.error}>{error}</p> : null}
-      {loading ? <div className={styles.panel}><p className={styles.empty}>Chargement de l'abonnement…</p></div> : null}
+      {loading ? <div className={styles.panel}><p className={styles.empty}>Chargement de l&apos;abonnement…</p></div> : null}
 
       {!loading && !error && !subscription ? (
         <article className={styles.panel}>
           <div className={styles.empty}>
             <strong>Aucun abonnement enregistré</strong>
-            <p>Les informations de forfait apparaîtront ici lorsqu'un abonnement sera provisionné pour cet établissement.</p>
+            <p>Les informations de forfait apparaîtront ici lorsqu&apos;un abonnement sera provisionné pour cet établissement.</p>
           </div>
         </article>
       ) : null}
@@ -180,7 +180,7 @@ export default function SubscriptionWorkspace({ slug }: { slug: string }) {
                 <div><span className={styles.muted}>Cycle de facturation</span><strong className={styles.primaryText}>{subscription.billing_cycle === "yearly" ? "Annuel" : "Mensuel"}</strong></div>
                 <div><span className={styles.muted}>Début de période</span><strong className={styles.primaryText}>{dateLabel(subscription.current_period_start)}</strong></div>
                 <div><span className={styles.muted}>Fin de période</span><strong className={styles.primaryText}>{dateLabel(subscription.current_period_end)}</strong></div>
-                <div><span className={styles.muted}>Période d'essai jusqu'au</span><strong className={styles.primaryText}>{dateLabel(subscription.trial_end)}</strong></div>
+                <div><span className={styles.muted}>Période d&apos;essai jusqu&apos;au</span><strong className={styles.primaryText}>{dateLabel(subscription.trial_end)}</strong></div>
                 <div><span className={styles.muted}>Dernier paiement</span><strong className={styles.primaryText}>{dateLabel(subscription.last_payment_at)}</strong></div>
                 <div><span className={styles.muted}>Dernier montant payé</span><strong className={styles.primaryText}>{subscription.last_payment_amount_gnf == null ? "—" : money(subscription.last_payment_amount_gnf)}</strong></div>
               </div>
@@ -189,7 +189,7 @@ export default function SubscriptionWorkspace({ slug }: { slug: string }) {
 
           <section className={styles.panel}>
             <div className={styles.panelHeader}>
-              <div><h2 className={styles.panelTitle}>Quotas du forfait</h2><p className={styles.panelHint}>Période d'usage : {usage?.period ?? "—"}. Aucune valeur n'est estimée lorsque la mesure n'est pas fournie.</p></div>
+              <div><h2 className={styles.panelTitle}>Quotas du forfait</h2><p className={styles.panelHint}>Période d&apos;usage : {usage?.period ?? "—"}. Aucune valeur n&apos;est estimée lorsque la mesure n&apos;est pas fournie.</p></div>
             </div>
             <div className={styles.panelBody}>
               <div className={styles.editorGrid}>
@@ -206,7 +206,7 @@ export default function SubscriptionWorkspace({ slug }: { slug: string }) {
 
           <section className={styles.panel}>
             <div className={styles.panelHeader}>
-              <div><h2 className={styles.panelTitle}>Modules actifs</h2><p className={styles.panelHint}>Modules inclus dans les droits calculés pour l'établissement.</p></div>
+              <div><h2 className={styles.panelTitle}>Modules actifs</h2><p className={styles.panelHint}>Modules inclus dans les droits calculés pour l&apos;établissement.</p></div>
               <span className={styles.muted}>{activeModules.length} module(s)</span>
             </div>
             <div className={styles.panelBody}>
@@ -214,13 +214,13 @@ export default function SubscriptionWorkspace({ slug }: { slug: string }) {
                 <div className={styles.moduleList}>
                   {activeModules.map((module) => <div className={styles.moduleRow} key={module}><strong className={styles.primaryText}>{module}</strong><span className={styles.statusActive}>Actif</span></div>)}
                 </div>
-              ) : <p className={styles.empty}>Aucun module additionnel n'est renseigné dans les droits actuels.</p>}
+              ) : <p className={styles.empty}>Aucun module additionnel n&apos;est renseigné dans les droits actuels.</p>}
             </div>
           </section>
 
           <section className={styles.panel}>
             <div className={styles.panelHeader}>
-              <div><h2 className={styles.panelTitle}>Factures récentes</h2><p className={styles.panelHint}>Les dix dernières factures retournées par le service d'abonnement.</p></div>
+              <div><h2 className={styles.panelTitle}>Factures récentes</h2><p className={styles.panelHint}>Les dix dernières factures retournées par le service d&apos;abonnement.</p></div>
             </div>
             <div className={styles.tableWrap}>
               <table className={styles.table}>
@@ -240,7 +240,7 @@ export default function SubscriptionWorkspace({ slug }: { slug: string }) {
               </table>
             </div>
           </section>
-          <p className={styles.panelHint}>La gestion des paiements et des changements de forfait n'est pas disponible ici : le point d'API existant simule l'activation sans circuit de paiement réel.</p>
+          <p className={styles.panelHint}>La gestion des paiements et des changements de forfait n&apos;est pas disponible ici : le point d&apos;API existant simule l&apos;activation sans circuit de paiement réel.</p>
         </>
       ) : null}
     </section>
