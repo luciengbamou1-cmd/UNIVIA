@@ -60,7 +60,7 @@ test("résumé distingue les entrées synchronisables des scans sans cours", () 
 });
 
 test("synchroniser : doublon serveur = confirmé", async () => {
-  const entry = nouvelleEntree("id-1", scan);
+  const entry = nouvelleEntree("id-1", scan, origin);
   const result = await synchroniser([entry], async () => "doublon", origin);
   assert.equal(result.synchronises, 1);
   assert.equal(result.items[0].etat, "confirme");
@@ -68,14 +68,14 @@ test("synchroniser : doublon serveur = confirmé", async () => {
 });
 
 test("synchroniser : rejet définitif reste visible comme rejeté", async () => {
-  const entry = nouvelleEntree("id-1", scan);
+  const entry = nouvelleEntree("id-1", scan, origin);
   const result = await synchroniser([entry], async () => "rejete_definitif", origin);
   assert.equal(result.synchronises, 0);
   assert.equal(result.items[0].etat, "rejete");
 });
 
 test("synchroniser : perte réseau conserve l'entrée et arrête la file", async () => {
-  const a = nouvelleEntree("id-1", scan);
+  const a = nouvelleEntree("id-1", scan, origin);
   const b = nouvelleEntree("id-2", { ...scan, code_qr: "VC-002" }, origin);
   let calls = 0;
   const result = await synchroniser([a, b], async () => { calls++; return "reessayer"; }, origin);
@@ -98,8 +98,8 @@ test("un scan hors ligne sans cours n'est jamais attribué à une séance ultér
 });
 
 test("les entrées déjà confirmées ou rejetées ne sont pas rejouées", async () => {
-  const confirmed: FileItem = { ...nouvelleEntree("id-1", scan), etat: "confirme" };
-  const rejected: FileItem = { ...nouvelleEntree("id-2", scan), etat: "rejete" };
+  const confirmed: FileItem = { ...nouvelleEntree("id-1", scan, origin), etat: "confirme" };
+  const rejected: FileItem = { ...nouvelleEntree("id-2", scan, origin), etat: "rejete" };
   const pending = nouvelleEntree("id-3", { ...scan, code_qr: "VC-003" }, origin);
   let calls = 0;
   const result = await synchroniser([confirmed, rejected, pending], async () => {
