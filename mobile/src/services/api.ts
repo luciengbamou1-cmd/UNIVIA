@@ -17,6 +17,9 @@ import { schoolScopedApiPath } from "../lib/tenantRouting";
 let contextToken: string | null = null;
 let contextResolved = false;
 let contextSchoolSlug: string | null = null;
+let contextUserId: string | null = null;
+
+export type ScannerIdentity = { userId: string; schoolSlug: string };
 
 async function schoolScopedPath(path: string, token: string | null): Promise<string | null> {
   const routes = [
@@ -32,6 +35,7 @@ async function schoolScopedPath(path: string, token: string | null): Promise<str
     contextToken = token;
     contextResolved = false;
     contextSchoolSlug = null;
+    contextUserId = null;
     try {
       const base = getConfig().apiBaseUrl.replace(/\/+$/, "");
       const response = await fetch(base + "/api/auth/context", {
@@ -40,19 +44,35 @@ async function schoolScopedPath(path: string, token: string | null): Promise<str
       });
       if (!response.ok) return null;
       const account = await response.json() as {
+        user?: { id?: unknown };
         school?: { slug?: unknown } | null;
       };
       const slug = account.school?.slug;
-      if (typeof slug === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+      const userId = account.user?.id;
+      if (
+        typeof slug === "string" &&
+        /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) &&
+        typeof userId === "string" &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)
+      ) {
         contextSchoolSlug = slug;
+        contextUserId = userId;
+        contextResolved = true;
       }
-      contextResolved = true;
     } catch {
       throw new Error("school_context_unavailable");
     }
   }
 
   return schoolScopedApiPath(path, contextSchoolSlug);
+}
+
+export async function identiteScannerCourante(): Promise<ScannerIdentity | null> {
+  const token = await accessToken();
+  if (!token) return null;
+  const path = await schoolScopedPath("/api/scan/context", token);
+  if (!path || !contextResolved || !contextUserId || !contextSchoolSlug) return null;
+  return { userId: contextUserId, schoolSlug: contextSchoolSlug };
 }
 
 async function api<T>(path: string, init?: RequestInit): Promise<{ status: number; body: T | null }> {
@@ -189,9 +209,16 @@ export async function pointer(
 }
 
 /** Rejoue un pointage en file (synchronisation). */
-export async function rejouerPointage(item: FileItem): Promise<"confirme" | "doublon" | "rejete_definitif" | "reessayer"> {
+export async function rejouerPointage(item: FileItem): Promise<"confirme" | "doublon" | "rejete_definitif" | "reessayer" | "contexte_invalide"> {
   try {
     if (!item.cours) return "reessayer";
+    if (!item.origin) return "contexte_invalide";
+    const identity = await identiteScannerCourante();
+    if (!identity) return "reessayer";
+    if (
+      item.origin.userId !== identity.userId ||
+      item.origin.schoolSlug !== identity.schoolSlug
+    ) return "contexte_invalide";
     const payload = {
       code_qr: item.code_qr,
       cours: item.cours,
