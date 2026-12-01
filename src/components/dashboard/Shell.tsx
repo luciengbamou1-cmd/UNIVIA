@@ -323,8 +323,8 @@ export default function Shell({ vue, role, onViewChange, children }: ShellProps)
               </svg>
             </span>
             <span className={styles.schoolCopy}>
-              <strong>UCAO</strong>
-              <small>Conakry, Guinée</small>
+              <strong>UNIVIA</strong>
+              <small>ESPACE ADMINISTRATIF HISTORIQUE</small>
             </span>
           </div>
           <span className={styles.version}>TABLEAU DE BORD 2.0</span>
