@@ -275,7 +275,7 @@ export default function NotificationCenter() {
             <div className={styles.actions}>
               <button type="button" className={styles.buttonSecondary} onClick={() => void loadNotifications()} disabled={loading || busy}>Actualiser</button>
               <button type="button" className={styles.button} onClick={() => void updateNotifications("read", unreadIds)} disabled={!unreadIds.length || busy}>
-                Tout marquer comme lu
+                Marquer les affichées comme lues
               </button>
             </div>
           </div>
@@ -351,6 +351,47 @@ export default function NotificationCenter() {
                     <input type="checkbox" checked={preferences[key]} onChange={(event) => changePreference(key, event.target.checked)} />
                   </label>
                 ))}
+              </div>
+              <div className={styles.preferenceGroup}>
+                <h3>Préférences par catégorie</h3>
+                {Object.entries(preferences.category_preferences ?? {}).map(([category, preference]) => (
+                  <div className={styles.categoryPreference} key={category}>
+                    <label className={styles.preferenceRow}>
+                      <span>{category.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())}</span>
+                      <input
+                        type="checkbox"
+                        checked={preference.enabled}
+                        onChange={(event) => changePreference("category_preferences", {
+                          ...preferences.category_preferences,
+                          [category]: { ...preference, enabled: event.target.checked },
+                        })}
+                      />
+                    </label>
+                    <div className={styles.categoryChannels}>
+                      {(["in_app", "email", "push", "sms"] as const).map((channel) => (
+                        <label className={styles.channelPreference} key={channel}>
+                          <input
+                            type="checkbox"
+                            checked={preference.channels.includes(channel)}
+                            onChange={(event) => {
+                              const channels = event.target.checked
+                                ? [...preference.channels, channel]
+                                : preference.channels.filter((item) => item !== channel);
+                              changePreference("category_preferences", {
+                                ...preferences.category_preferences,
+                                [category]: { ...preference, channels },
+                              });
+                            }}
+                          />
+                          <span>{CHANNEL_LABEL[channel]}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {!Object.keys(preferences.category_preferences ?? {}).length ? (
+                  <p className={styles.empty}>Aucune préférence de catégorie n'est configurée pour ce compte.</p>
+                ) : null}
               </div>
               <div className={styles.formGrid}>
                 <label className={styles.field}>Début des heures silencieuses
