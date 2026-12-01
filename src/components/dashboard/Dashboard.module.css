@@ -19,7 +19,7 @@
 
 .pageTitle {
   margin: 0;
-  color: #102b4d;
+  color: var(--univia-navy-deep);
   font-size: clamp(26px, 2.2vw, 34px);
   line-height: 1.12;
   font-weight: 750;
@@ -28,7 +28,7 @@
 
 .pageDescription {
   margin: 5px 0 0;
-  color: #68798d;
+  color: var(--univia-ink-soft);
   font-size: 15px;
   line-height: 1.45;
 }
@@ -50,13 +50,13 @@
   min-width: 0;
   flex-direction: column;
   gap: 5px;
-  color: #53657a;
+  color: var(--univia-ink-soft);
   font-size: 12px;
   font-weight: 650;
 }
 
 .filters label span {
-  color: #53657a;
+  color: var(--univia-ink-soft);
   font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.025em;
@@ -70,11 +70,11 @@
   min-width: 0;
   height: 44px;
   padding: 0 12px;
-  border: 1px solid #cbd6e3;
+  border: 1px solid var(--univia-border-strong);
   border-radius: 8px;
   outline: none;
   background: #fff;
-  color: #142d4b;
+  color: var(--univia-ink);
   font: inherit;
   font-size: 14px;
   box-shadow: 0 1px 2px rgba(20, 45, 75, 0.035);
@@ -84,7 +84,7 @@
 .filters select:focus,
 .inlineFilter input:focus,
 .inlineFilter select:focus {
-  border-color: #315f91;
+  border-color: var(--univia-blue);
   box-shadow: 0 0 0 3px rgba(49, 95, 145, 0.12);
 }
 
@@ -106,7 +106,7 @@
   gap: 12px;
   margin: 0 0 18px;
   padding: 14px;
-  border: 1px solid #dce5ef;
+  border: 1px solid var(--univia-border);
   border-radius: 10px;
   background: #fff;
 }
@@ -133,7 +133,7 @@
   gap: 13px;
   padding: 16px 16px;
   overflow: hidden;
-  border: 1px solid #dce5ef;
+  border: 1px solid var(--univia-border);
   border-left: 4px solid var(--metric-accent);
   border-radius: 10px;
   background: #fff;
@@ -141,7 +141,7 @@
 }
 
 .metricEffectif {
-  --metric-accent: #173f70;
+  --metric-accent: var(--univia-navy);
   --metric-tint: #e9f0f9;
 }
 
@@ -191,7 +191,7 @@
 }
 
 .kpi {
-  color: #102b4d;
+  color: var(--univia-navy-deep);
   font-size: 29px;
   line-height: 1.12;
   font-weight: 750;
@@ -200,20 +200,20 @@
 }
 
 .metricDetail {
-  color: #718096;
+  color: var(--univia-ink-muted);
   font-size: 12px;
   line-height: 1.35;
 }
 
 .kpiLabel {
-  color: #5b6b7c;
+  color: var(--univia-ink-soft);
   font-size: 12px;
   font-weight: 600;
 }
 
 .tablePanel {
   overflow: hidden;
-  border: 1px solid #dce5ef;
+  border: 1px solid var(--univia-border);
   border-radius: 10px;
   background: #fff;
   box-shadow: 0 2px 5px rgba(20, 45, 75, 0.04);
@@ -226,7 +226,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 14px;
-  border-bottom: 1px solid #dce5ef;
+  border-bottom: 1px solid var(--univia-border);
 }
 
 .tablePanelTitle {
@@ -234,7 +234,7 @@
   align-items: center;
   gap: 9px;
   margin: 0;
-  color: #102b4d;
+  color: var(--univia-navy-deep);
   font-size: 19px;
   font-weight: 750;
   letter-spacing: -0.025em;
@@ -244,12 +244,12 @@
   display: block;
   width: 18px;
   height: 18px;
-  border: 2px solid #173f70;
+  border: 2px solid var(--univia-navy);
   border-radius: 3px;
   content: "";
   background:
-    linear-gradient(#173f70, #173f70) 0 5px / 100% 1px no-repeat,
-    linear-gradient(#173f70, #173f70) 5px 5px / 1px 100% no-repeat;
+    linear-gradient(var(--univia-navy), var(--univia-navy)) 0 5px / 100% 1px no-repeat,
+    linear-gradient(var(--univia-navy), var(--univia-navy)) 5px 5px / 1px 100% no-repeat;
 }
 
 .tableWrap {
@@ -406,14 +406,14 @@
 }
 
 .button {
-  border-color: #173f70;
-  background: #173f70;
+  border-color: var(--univia-navy);
+  background: var(--univia-navy);
   color: #fff;
 }
 
 .button:hover:not(:disabled) {
-  border-color: #102b4d;
-  background: #102b4d;
+  border-color: var(--univia-navy-deep);
+  background: var(--univia-navy-deep);
   color: #fff;
   text-decoration: none;
 }
@@ -426,7 +426,7 @@
 .buttonOutline {
   border-color: #c6d2e0;
   background: #fff;
-  color: #17365d;
+  color: var(--univia-navy);
 }
 
 .buttonOutline:hover {
@@ -465,7 +465,7 @@
 
 .loading {
   margin: 14px 0;
-  color: #61758c;
+  color: var(--univia-ink-soft);
   font-size: 14px;
 }
 
@@ -485,14 +485,14 @@
 
 .inlineFilter > span,
 .inlineFilter label {
-  color: #53657a;
+  color: var(--univia-ink-soft);
   font-size: 12px;
   font-weight: 650;
 }
 
 .summaryLine {
   margin: 0 0 12px;
-  color: #5b6b7c;
+  color: var(--univia-ink-soft);
   font-size: 13px;
 }
 
@@ -509,7 +509,7 @@
 }
 
 .code {
-  color: #566a80;
+  color: var(--univia-ink-soft);
   font-family: var(--vc-font-mono);
   font-size: 12px;
 }
@@ -554,7 +554,7 @@
   height: 100%;
   align-items: center;
   justify-content: center;
-  color: #718096;
+  color: var(--univia-ink-muted);
   font-size: 14px;
   font-weight: 700;
   background: #e8edf3;
@@ -579,7 +579,7 @@
 
 .card {
   overflow: hidden;
-  border: 1px solid #dce5ef;
+  border: 1px solid var(--univia-border);
   border-radius: 8px;
   background: #fff;
   break-inside: avoid;
@@ -590,7 +590,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 8px 12px;
-  background: #173f70;
+  background: var(--univia-navy);
   color: #fff;
   font-size: 12px;
   font-weight: 700;
@@ -604,13 +604,13 @@
 }
 
 .cardBrand {
-  color: #173f70;
+  color: var(--univia-navy);
   font-size: 12px;
   font-weight: 750;
 }
 
 .cardClasse {
-  color: #5b6b7c;
+  color: var(--univia-ink-soft);
   font-size: 11px;
 }
 
@@ -621,7 +621,7 @@
 }
 
 .cardCode {
-  color: #61758c;
+  color: var(--univia-ink-soft);
   font-family: var(--vc-font-mono);
   font-size: 12px;
 }
@@ -778,9 +778,9 @@
   font-size: 13px;
 }
 .scheduleItem:first-child { border-top: 0; }
-.scheduleItem strong { display: block; color: #17365d; font-weight: 700; }
-.scheduleItem small { display: block; margin-top: 3px; color: #718096; font-size: 11px; }
-.scheduleItem > span { flex: 0 0 auto; color: #173f70; font-variant-numeric: tabular-nums; font-weight: 700; }
+.scheduleItem strong { display: block; color: var(--univia-navy); font-weight: 700; }
+.scheduleItem small { display: block; margin-top: 3px; color: var(--univia-ink-muted); font-size: 11px; }
+.scheduleItem > span { flex: 0 0 auto; color: var(--univia-navy); font-variant-numeric: tabular-nums; font-weight: 700; }
 @media (max-width: 760px) {
   .scheduleGrid { grid-template-columns: 1fr; }
 }
