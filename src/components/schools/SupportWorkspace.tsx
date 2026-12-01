@@ -192,7 +192,7 @@ export default function SupportWorkspace({ slug, canManage }: Props) {
       <div className={styles.financialGrid}>
         <article className={styles.panel}>
           <h2 className={styles.panelTitle}>Créer une demande</h2>
-          <p className={styles.hint}>Décrivez votre besoin pour permettre à l'équipe de l'identifier et de le traiter.</p>
+          <p className={styles.hint}>Décrivez votre besoin pour permettre à l&apos;équipe de l&apos;identifier et de le traiter.</p>
           <form onSubmit={createTicket} className={styles.manager} style={{ marginTop: 16 }}>
             <label className={styles.field}>Catégorie
               <select className={styles.select} value={category} onChange={(event) => setCategory(event.target.value as Ticket["category"])}>
