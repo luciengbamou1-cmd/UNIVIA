@@ -94,16 +94,104 @@ export default function AcademicStructureManager({
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void load(); }, 0);
-    return (
+    return () => window.clearTimeout(timer);
+  }, [load]);
+
+  async function createClass(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy("class");
+    setError("");
+    setNotice("");
+    try {
+      const result = await requestJson<{ classroom: SchoolClass }>(await fetch(`${base}/classes`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nom: className, niveau: classLevel || null, option: classOption || null }),
+      }));
+      setClasses((items) => [...items, result.classroom].sort((a, b) => a.nom.localeCompare(b.nom, "fr")));
+      setCourseClass(result.classroom.id);
+      setClassName("");
+      setClassOption("");
+      setNotice("Classe créée.");
+    } catch (cause) {
+      setError(friendlyError(cause instanceof Error ? cause.message : "creation_classe_impossible"));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function createTeacher(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy("teacher");
+    setError("");
+    setNotice("");
+    try {
+      const result = await requestJson<{ teacher: Teacher }>(await fetch(`${base}/teachers`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nom: teacherName,
+          prenom: teacherFirstName || null,
+          email: teacherEmail || null,
+          telephone: teacherPhone || null,
+          hourly_rate_gnf: Number(hourlyRate),
+        }),
+      }));
+      setTeachers((items) => [...items, result.teacher].sort((a, b) => a.nom.localeCompare(b.nom, "fr")));
+      setTeacherName("");
+      setTeacherFirstName("");
+      setTeacherEmail("");
+      setTeacherPhone("");
+      setHourlyRate("0");
+      setNotice("Enseignant créé. Tu peux maintenant inviter son compte depuis « Gérer l'équipe ».");
+    } catch (cause) {
+      setError(friendlyError(cause instanceof Error ? cause.message : "creation_enseignant_impossible"));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function createCourse(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy("course");
+    setError("");
+    setNotice("");
+    try {
+      await requestJson(await fetch(`${base}/courses`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nom: courseName,
+          classe_id: courseClass,
+          teacher_id: courseTeacher || null,
+          jour_semaine: Number(courseDay),
+          heure_debut: startTime,
+          heure_fin: endTime,
+          salle: room || null,
+        }),
+      }));
+      setCourseName("");
+      setRoom("");
+      setNotice("Cours créé et ajouté à l'emploi du temps.");
+      await load();
+    } catch (cause) {
+      setError(friendlyError(cause instanceof Error ? cause.message : "creation_cours_impossible"));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
     <section className={styles.manager} aria-label="Structure académique">
       <header>
         <h2 className={styles.panelTitle}>Structure pédagogique</h2>
         <p className={styles.hint}>Créez les classes, ajoutez les enseignants puis organisez les cours de l'établissement.</p>
       </header>
-
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
       {notice ? <p className={styles.success} role="status">{notice}</p> : null}
-
       <div className={styles.formGrid}>
         <article className={styles.panel}>
           <h3 className={styles.panelTitle}>Créer une classe</h3>
@@ -124,7 +212,6 @@ export default function AcademicStructureManager({
           </form>
           <p className={styles.hint}>{classes.length} classe(s) active(s).</p>
         </article>
-
         {canCreateTeachers ? (
           <article className={styles.panel}>
             <h3 className={styles.panelTitle}>Ajouter un enseignant</h3>
@@ -157,7 +244,6 @@ export default function AcademicStructureManager({
           </article>
         )}
       </div>
-
       <article className={styles.panel}>
         <div className={styles.pagination}>
           <div>
@@ -199,7 +285,6 @@ export default function AcademicStructureManager({
             <button type="submit" disabled={busy !== null || !classes.length} className={styles.button}>{busy === "course" ? "Création…" : "Créer le cours"}</button>
           </div>
         </form>
-
         <div className={styles.tableWrap} style={{ marginTop: 18 }}>
           <table className={styles.table}>
             <thead><tr>{["Cours","Classe","Enseignant","Jour","Horaire","Salle"].map((heading) => <th key={heading}>{heading}</th>)}</tr></thead>
@@ -222,5 +307,4 @@ export default function AcademicStructureManager({
       </article>
     </section>
   );
-
 }
