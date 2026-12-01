@@ -54,7 +54,7 @@ export async function resolveSignedInAccountWithStatus(
   if (authError || !user) {
     return {
       account: null,
-      invalidSession: invalidSession || isInvalidAuthFailure(authError),
+      invalidSession: refreshToken ? invalidSession : isInvalidAuthFailure(authError),
     };
   }
 
@@ -74,7 +74,7 @@ export async function resolveSignedInAccountWithStatus(
   ]);
   const { data: platformRole, error: platformRoleError } = platformRoleResult;
   const { data: membershipData, error: membershipError } = membershipResult;
-  if (platformRoleError) return null;
+  if (platformRoleError) return { account: null, invalidSession: false };
 
   const resolution = resolveSchoolMembership({
     platformRole: platformRole?.role ?? null,
