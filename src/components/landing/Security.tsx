@@ -6,13 +6,11 @@ const securityFeatures = [
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <rect x="2" y="3" width="20" height="14" rx="2" />
         <path d="M16 21h-8a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2z" />
-        <line x1="8" y1="7" x2="16" y2="7" />
-        <line x1="12" y1="17" x2="12.01" y2="17" />
       </svg>
     ),
-    title: "Authentification robuste",
+    title: "Sessions authentifiées",
     description:
-      "Connexion par email/mot de passe avec session cookie httpOnly, same-origin, Secure. Protection CSRF. Pas de jeton dans le localStorage. Déconnexion côté serveur effective.",
+      "L’application web utilise des cookies de session côté serveur. Les routes API doivent effectuer leurs propres contrôles d’authentification et d’autorisation.",
   },
   {
     icon: (
@@ -20,9 +18,9 @@ const securityFeatures = [
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
       </svg>
     ),
-    title: "Gestion des autorisations (RBAC)",
+    title: "Rôles distincts",
     description:
-      "Registre actif `app_user_roles` avec rôles `admin` et `dev`. Middleware vérifie Auth puis registre. Routes DEV refusées aux ADMIN. Synchronisation `app_metadata.role` pour contrôle de connexion.",
+      "Les identités plateforme et scolaires sont séparées. Un compte scolaire doit disposer d’un membership actif dans l’établissement concerné.",
   },
   {
     icon: (
@@ -30,32 +28,30 @@ const securityFeatures = [
         <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
       </svg>
     ),
-    title: "Validation serveur systématique",
+    title: "Contrôles côté serveur",
     description:
-      "Chaque scan QR est validé côté serveur : vérification du code, du cours actif, anti-doublon. Le client ne décide jamais seul. Réponse explicite : ok, doublon, cours ambigu, invalide, erreur.",
+      "Les nouveaux handlers tenant-scoped résolvent le contexte d’établissement et vérifient les capacités requises avant les opérations scolaires.",
   },
   {
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-        <path d="M9 12l2 2 4-4" />
       </svg>
     ),
-    title: "Politiques RLS (Row Level Security)",
+    title: "Séparation des établissements",
     description:
-      "PostgreSQL avec RLS activé sur toutes les tables. Policies admin-only pour les opérations d'écriture. Données démo isolées (`is_demo`). Aucun droit `anon`. Privilèges `authenticated` cohérents sur tout le schéma.",
+      "Le modèle versionné utilise des memberships et des identifiants d’établissement. La couverture des API historiques et l’application effective des policies sur Production restent à vérifier.",
   },
   {
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
         <path d="M12 22v-4" />
-        <path d="M7 10l5 5 5-5" />
       </svg>
     ),
-    title: "Protection des données scolaires",
+    title: "Données de test séparées",
     description:
-      "Minimisation des données collectées (pas de photos élèves). QR code non prévisible (identifiant unique). Solde et statuts financiers dérivés, jamais stockés. Journal d'audit append-only pour les changements académiques.",
+      "Les tests automatisés doivent utiliser des fixtures synthétiques. Le tenant de démonstration distant n’est pas considéré comme prêt tant que son isolation et ses données n’ont pas été auditées.",
   },
   {
     icon: (
@@ -64,9 +60,9 @@ const securityFeatures = [
         <path d="M12 6v6l4 2" />
       </svg>
     ),
-    title: "Séparation des environnements",
+    title: "Déploiement contrôlé",
     description:
-      "Clés `service_role` Supabase uniquement côté serveur (jamais `NEXT_PUBLIC_*` ni `EXPO_PUBLIC_*`). Variables d'environnement distinctes dev/staging/prod. Migration DB contrôlée, revue humaine obligatoire avant déploiement.",
+      "Les changements de schéma et de permissions suivent une procédure de revue. La présence de code ou de migrations dans le dépôt ne prouve pas leur déploiement sur l’environnement Production.",
   },
 ];
 
@@ -84,11 +80,10 @@ export default function Security() {
           </div>
           <p className={styles.eyebrow}>Sécurité</p>
           <h2 id="security-title" className={styles.title}>
-            Protection des données et des accès
+            Conception des contrôles d’accès
           </h2>
           <p className={styles.subtitle}>
-            Architecture zéro confiance : validation serveur, politiques de base de données,
-            séparation stricte des secrets, auditabilité complète.
+            Les contrôles décrits reflètent le code versionné. Ils ne constituent ni une certification ni une attestation de la configuration Production.
           </p>
         </header>
 

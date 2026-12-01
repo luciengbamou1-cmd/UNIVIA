@@ -75,6 +75,26 @@ jobs:
           console.log(`Metro image-size resolved to ${pkg.name}@${pkg.version}`);
           NODE
 
+      - name: Verify all cross-spawn copies are patched
+        working-directory: mobile
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+          const entries = Object.entries(lock.packages ?? {}).filter(([path]) =>
+            path.split("/").at(-1) === "cross-spawn"
+          );
+          const allowed = new Set(["6.0.7", "7.1.0"]);
+          const vulnerable = entries.filter(([, pkg]) => !allowed.has(pkg.version));
+          if (entries.length === 0 || vulnerable.length > 0) {
+            throw new Error(
+              "Unexpected cross-spawn lock entries: " +
+              JSON.stringify(vulnerable.map(([path, pkg]) => ({ path, version: pkg.version })))
+            );
+          }
+          console.log("All cross-spawn lock entries are patched:", entries.map(([path, pkg]) => path + "@" + pkg.version).join(", "));
+          NODE
+
       - name: Audit web dependencies (fail on high/critical)
         run: npm audit --audit-level=high
 

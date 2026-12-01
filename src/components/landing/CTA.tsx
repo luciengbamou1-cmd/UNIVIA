@@ -7,21 +7,22 @@ export default function CTA() {
       <div className={styles.container}>
         <div className={styles.content}>
           <div className={styles.textContent}>
-            <p className={styles.eyebrow}>Prêt à commencer ?</p>
+            <p className={styles.eyebrow}>Accès et prochaines étapes</p>
             <h2 id="cta-title" className={styles.title}>
-              Rejoignez les établissements qui modernisent leur suivi des présences
+              Un périmètre pilote centré sur les opérations essentielles
             </h2>
             <p className={styles.subtitle}>
-              UNIVIA est déployé et opérationnel. Accédez à votre espace direction
-              ou demandez une démonstration adaptée à votre établissement.
+              Le périmètre fonctionnel et l’état de préparation sont à confirmer avant
+              toute utilisation par un nouvel établissement. Aucun formulaire de
+              démonstration ni contact commercial vérifié n’est configuré sur ce site.
             </p>
           </div>
           <div className={styles.actions}>
             <Link href="/login" className={`${styles.btn} ${styles.btnPrimary}`}>
-              Accéder à mon espace direction
+              Connexion des utilisateurs autorisés
             </Link>
-            <Link href="#accueil" className={`${styles.btn} ${styles.btnSecondary}`}>
-              Retour en haut
+            <Link href="#fonctionnalites" className={`${styles.btn} ${styles.btnSecondary}`}>
+              Explorer les fonctionnalités
             </Link>
           </div>
         </div>

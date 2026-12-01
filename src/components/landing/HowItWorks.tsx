@@ -5,7 +5,7 @@ const steps = [
     number: "01",
     title: "Une carte QR pour chaque élève",
     description:
-      "Chaque élève reçoit une carte physique dotée d'un code QR unique, identifiant son profil (nom, classe, établissement). La carte est infalsifiable et ne contient aucune donnée sensible.",
+      "L’établissement associe un code QR à un dossier étudiant et prépare une carte. Le QR sert d’identifiant de dossier ; il ne prouve pas l’identité de la personne qui le présente.",
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <rect x="2" y="4" width="20" height="16" rx="2" />
@@ -19,7 +19,7 @@ const steps = [
     number: "02",
     title: "Un scan au moment du cours",
     description:
-      "L'agent de pointage utilise le scanner (PWA ou application mobile) pour lire le QR code. Le serveur identifie l'élève, détermine le cours actif selon sa classe et propose la confirmation. L'agent valide le pointage.",
+      "Un agent autorisé utilise un scanner connecté et rattaché à l’établissement pour lire le QR. Le serveur vérifie le dossier, le contexte de cours et les doublons avant confirmation.",
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <path d="M3 16c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8z" />
@@ -32,7 +32,7 @@ const steps = [
     number: "03",
     title: "Un suivi centralisé",
     description:
-      "La direction consulte en temps réel les présences, absences et historiques par classe, cours ou élève. Les exports CSV et l'impression des listes d'absences sont disponibles en un clic.",
+      "Les utilisateurs autorisés consultent les informations de présence disponibles pour leur établissement. Les rapports et exports dépendent du périmètre fonctionnel et de la version déployée.",
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <path d="M9 11l3 3L22 4" />
@@ -52,7 +52,7 @@ export default function HowItWorks() {
             Comment ça marche ?
           </h2>
           <p className={styles.subtitle}>
-            Trois étapes simples pour un suivi des présences fiable et automatisé.
+            Trois étapes pour organiser le pointage et consulter les confirmations serveur.
           </p>
         </header>
 

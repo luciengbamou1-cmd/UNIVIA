@@ -7,9 +7,9 @@ import styles from "./Header.module.css";
 const navLinks = [
   { href: "#accueil", label: "Accueil" },
   { href: "#fonctionnalites", label: "Fonctionnalités" },
-  { href: "#comment-ca-marche", label: "Comment ça marche" },
-  { href: "#applications", label: "Applications" },
-  { href: "#videos", label: "Démonstration" },
+  { href: "#comment-ca-marche", label: "Fonctionnement" },
+  { href: "#pour-qui", label: "Publics concernés" },
+  { href: "#securite", label: "Accès et sécurité" },
   { href: "#faq", label: "FAQ" },
 ];
 
