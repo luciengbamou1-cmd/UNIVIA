@@ -28,6 +28,7 @@ const ETATS: Record<LocalItem["etat"], { label: string; couleur: string }> = {
   en_attente: { label: "EN ATTENTE", couleur: theme.warn },
   confirme: { label: "CONFIRMÉ", couleur: theme.success },
   rejete: { label: "REJETÉ", couleur: theme.danger },
+  quarantaine: { label: "ISOLÉ", couleur: theme.warnInk },
 };
 
 export function AccueilScreen({ onOpenScanner }: { onOpenScanner: () => void }) {
@@ -65,6 +66,7 @@ export function AccueilScreen({ onOpenScanner }: { onOpenScanner: () => void }) 
 
   const pending = pendingCount;
   const confirms = items.filter((item) => item.etat === "confirme").length;
+  const quarantined = items.filter((item) => item.etat === "quarantaine").length;
 
   return (
     <ScrollView
@@ -111,6 +113,13 @@ export function AccueilScreen({ onOpenScanner }: { onOpenScanner: () => void }) 
           <Text style={s.statLabel}>En attente</Text>
         </View>
       </View>
+
+      {quarantined > 0 ? (
+        <Text style={s.quarantineNotice}>
+          {quarantined} pointage(s) isolé(s) : origine inconnue ou autre compte/établissement.
+          Ils ne seront pas synchronisés automatiquement. Consultez l’historique avant toute suppression.
+        </Text>
+      ) : null}
 
       <View style={s.sectionHead}>
         <Text style={s.sectionTitle}>Activité récente</Text>
