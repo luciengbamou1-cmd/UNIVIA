@@ -19,6 +19,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const code = request.nextUrl.searchParams.get("code")?.trim();
   if (!code || code.length > 64) {
     return NextResponse.json({ error: "code_invalide" }, { status: 400 });

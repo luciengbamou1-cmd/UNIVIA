@@ -17,6 +17,13 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const rateLimit = applyRateLimit(request, { max: 60, windowMs: 60_000, keyPrefix: "api:teacher-payroll" });
   if (!rateLimit.allowed) return NextResponse.json({ error: "trop_de_requetes" }, { status: 429 });
+
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const month = payrollMonth(request);
   const currentMonth = schoolInstant().jour.slice(0, 7);
   if (!isPayrollMonth(month) || month > currentMonth) {
@@ -34,7 +41,9 @@ export async function GET(request: NextRequest) {
   const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
   const finalizedQuery = supabase.from("teacher_payrolls")
     .select("teacher_id,teacher_name,total_hours,hourly_rate_gnf,salary_gnf,finalized_at")
-    .eq("month_start", monthStart).eq("is_demo", includeDemo)
+    .eq("month_start", monthStart)
+    .eq("school_id", schoolId)
+    .eq("is_demo", includeDemo)
     .order("teacher_name");
   let courseQuery = supabase.from("courses")
     .select("id,classe_id,jour_semaine,teacher_id,teacher_attendance_tracking_from,classes(nom)")
@@ -104,10 +113,18 @@ export async function GET(request: NextRequest) {
     return response;
   }
 
-  const { data: teachers, error: teachersError } = await supabase.from("teachers")
-    .select("id,nom,prenom,hourly_rate_gnf")
-    .eq("is_demo", includeDemo).order("nom");
-  if (teachersError) return NextResponse.json({ error: "paie_indisponible" }, { status: 500 });
+const [{ data: teachers, error: teachersError }, { data: activities, error: activitiesError }] = await Promise.all([
+    supabase.from("teachers")
+      .select("id,nom,prenom,hourly_rate_gnf")
+      .eq("school_id", schoolId)
+      .eq("is_demo", includeDemo).order("nom"),
+    supabase.from("teacher_activities")
+      .select("teacher_id,activity_date,hours,validated")
+      .eq("school_id", schoolId)
+      .eq("is_demo", includeDemo).eq("validated", true)
+      .gte("activity_date", monthStart).lt("activity_date", nextMonth.toISOString().slice(0, 10)),
+  ]);
+  if (teachersError || activitiesError) return NextResponse.json({ error: "paie_indisponible" }, { status: 500 });
   const rows = calculateTeacherPayroll(teachers ?? [], activities ?? [], month);
   const response = NextResponse.json({ month, finalized: false, rows, classAttendance });
   if (auth.session) setSessionCookies(response, auth.session);
@@ -120,6 +137,13 @@ export async function POST(request: NextRequest) {
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const rateLimit = applyRateLimit(request, { max: 10, windowMs: 60_000, keyPrefix: "api:teacher-payroll-finalize" });
   if (!rateLimit.allowed) return NextResponse.json({ error: "trop_de_requetes" }, { status: 429 });
+
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   let payload: unknown;
   try { payload = await request.json(); } catch { return NextResponse.json({ error: "corps_invalide" }, { status: 400 }); }
   if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
@@ -139,9 +163,11 @@ export async function POST(request: NextRequest) {
   const [{ data: teachers, error: teachersError }, { data: activities, error: activitiesError }] = await Promise.all([
     supabase.from("teachers")
       .select("id,nom,prenom,hourly_rate_gnf")
+      .eq("school_id", schoolId)
       .eq("is_demo", includeDemo).order("nom"),
     supabase.from("teacher_activities")
       .select("teacher_id,activity_date,hours,validated,attendance_status")
+      .eq("school_id", schoolId)
       .eq("is_demo", includeDemo).eq("validated", true)
       .gte("activity_date", monthStart).lt("activity_date", nextMonth.toISOString().slice(0, 10)),
   ]);

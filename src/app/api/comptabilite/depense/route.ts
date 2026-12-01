@@ -31,6 +31,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const body = (await request.json().catch(() => null)) as Body | null;
   if (!body) {
     return NextResponse.json({ error: "corps_invalide" }, { status: 400 });
@@ -43,6 +49,7 @@ export async function POST(request: NextRequest) {
 
   const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
   const { error } = await supabase.from("expenses").insert({
+    school_id: schoolId,
     libelle: body.libelle,
     categorie: body.categorie,
     montant_gnf: body.montant_gnf,

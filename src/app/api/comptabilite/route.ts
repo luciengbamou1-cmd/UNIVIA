@@ -27,6 +27,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const params = request.nextUrl.searchParams;
   const from = params.get("from") ?? undefined;
   const to = params.get("to") ?? undefined;
@@ -36,8 +42,8 @@ export async function GET(request: NextRequest) {
 
   const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
   const [recettesRes, depensesRes] = await Promise.all([
-    supabase.from("payments").select("id, montant_gnf, recu_le"),
-    supabase.from("expenses").select("id, libelle, categorie, montant_gnf, date_depense, note"),
+    supabase.from("payments").select("id, montant_gnf, recu_le").eq("school_id", schoolId),
+    supabase.from("expenses").select("id, libelle, categorie, montant_gnf, date_depense, note").eq("school_id", schoolId),
   ]);
   if (recettesRes.error || depensesRes.error) {
     return NextResponse.json({ error: "erreur_base" }, { status: 500 });

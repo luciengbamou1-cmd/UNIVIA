@@ -13,6 +13,13 @@ export async function PATCH(request: NextRequest, context: Context) {
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const rateLimit = applyRateLimit(request, { max: 60, windowMs: 60_000, keyPrefix: "api:teacher-activity-validation" });
   if (!rateLimit.allowed) return NextResponse.json({ error: "trop_de_requetes" }, { status: 429 });
+
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const { id } = await context.params;
   if (!UUID.test(id)) return NextResponse.json({ error: "identifiant_invalide" }, { status: 400 });
   let payload: unknown;
@@ -24,7 +31,7 @@ export async function PATCH(request: NextRequest, context: Context) {
 
   const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
   const { data: activity, error: activityError } = await supabase.from("teacher_activities")
-    .select("id,teacher_id,activity_date,validated,is_demo").eq("id", id).maybeSingle();
+    .select("id,teacher_id,activity_date,validated,is_demo").eq("id", id).eq("school_id", schoolId).maybeSingle();
   if (activityError) return NextResponse.json({ error: "activite_indisponible" }, { status: 500 });
   if (!activity) return NextResponse.json({ error: "activite_introuvable" }, { status: 404 });
   if (body.validated !== true) {
@@ -137,7 +144,7 @@ export async function PATCH(request: NextRequest, context: Context) {
   }
 
   const { data: payroll, error: payrollError } = await supabase.from("teacher_payrolls")
-    .select("id").eq("teacher_id", activity.teacher_id)
+    .select("id").eq("teacher_id", activity.teacher_id).eq("school_id", schoolId)
     .eq("month_start", `${activity.activity_date.slice(0, 7)}-01`).maybeSingle();
   if (payrollError) return NextResponse.json({ error: "paie_indisponible" }, { status: 500 });
   if (payroll) return NextResponse.json({ error: "paie_deja_finalisee" }, { status: 409 });

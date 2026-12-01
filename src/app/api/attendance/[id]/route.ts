@@ -9,6 +9,13 @@ export async function PATCH(request: NextRequest, context: Context) {
   const accessToken = requestAccessToken(request);
   const auth = await requireAdmin(accessToken, request.cookies.get(REFRESH_COOKIE)?.value);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
+  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
+  const schoolId = auth.user.schoolId;
+  if (!schoolId) {
+    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
+  }
+
   const { id } = await context.params;
   if (!UUID.test(id)) return NextResponse.json({ error: "identifiant_invalide" }, { status: 400 });
   let payload: unknown;
@@ -26,7 +33,7 @@ export async function PATCH(request: NextRequest, context: Context) {
     motif: body.motif.trim(),
     updated_by: auth.user.id,
     updated_at: new Date().toISOString(),
-  }).eq("id", id).select("id,student_id,course_id,scanned_at,statut,source,motif,updated_by").single();
+  }).eq("id", id).eq("school_id", schoolId).select("id,student_id,course_id,scanned_at,statut,source,motif,updated_by").single();
   if (error) return NextResponse.json({ error: "correction_impossible" }, { status: 500 });
   const response = NextResponse.json({ attendance: data });
   if (auth.session) setSessionCookies(response, auth.session);
