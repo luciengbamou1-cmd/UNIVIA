@@ -64,7 +64,7 @@ export default function AccountSecurityWorkspace() {
       <div className={styles.panelHeader}>
         <div>
           <h2 id="account-security-title" className={styles.panelTitle}>Sécurité du compte</h2>
-          <p className={styles.panelHint}>Le mot de passe actuel est vérifié avant toute modification. Il n'est jamais affiché ni conservé dans le profil.</p>
+          <p className={styles.panelHint}>Le mot de passe actuel est vérifié avant toute modification. Il n&apos;est jamais affiché ni conservé dans le profil.</p>
         </div>
       </div>
       <form onSubmit={submit} className={styles.panelBody}>
