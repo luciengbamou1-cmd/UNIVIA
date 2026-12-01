@@ -78,7 +78,7 @@ Les 46 modules tenant-scoped ne remplacent pas automatiquement les 26 modules op
 - `/teachers/payroll/route.ts`
 - `/teachers/route.ts`
 
-## 4. Handlers tenant-scoped recensés (40)
+## 4. Handlers tenant-scoped recensés (46)
 
 - `/schools/{slug}/academic-rules/route.ts`
 - `/schools/{slug}/academic-years/route.ts`
