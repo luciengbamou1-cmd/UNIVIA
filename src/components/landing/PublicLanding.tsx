@@ -11,6 +11,20 @@ import Footer from "./Footer";
 export default function PublicLanding() {
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            name: "UNIVIA",
+            url: "https://univiaschool.vercel.app/",
+            description:
+              "Outil de suivi des présences, des dossiers étudiants et du pointage QR pour les établissements d’enseignement.",
+            inLanguage: "fr-GN",
+          }),
+        }}
+      />
       <Header />
       <main>
         <Hero />
