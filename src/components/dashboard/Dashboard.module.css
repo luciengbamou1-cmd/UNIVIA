@@ -135,9 +135,9 @@
   overflow: hidden;
   border: 1px solid var(--univia-border);
   border-left: 4px solid var(--metric-accent);
-  border-radius: 10px;
+  border-radius: 12px;
   background: #fff;
-  box-shadow: 0 2px 5px rgba(20, 45, 75, 0.045);
+  box-shadow: var(--univia-shadow-sm);
 }
 
 .metricEffectif {
@@ -185,7 +185,7 @@
 }
 
 .metricLabel {
-  color: #263b55;
+  color: var(--univia-ink);
   font-size: 14px;
   font-weight: 650;
 }
@@ -214,9 +214,9 @@
 .tablePanel {
   overflow: hidden;
   border: 1px solid var(--univia-border);
-  border-radius: 10px;
+  border-radius: 12px;
   background: #fff;
-  box-shadow: 0 2px 5px rgba(20, 45, 75, 0.04);
+  box-shadow: var(--univia-shadow-sm);
 }
 
 .tablePanelHeader {
@@ -235,7 +235,7 @@
   gap: 9px;
   margin: 0;
   color: var(--univia-navy-deep);
-  font-size: 19px;
+  font-size: 15px;
   font-weight: 750;
   letter-spacing: -0.025em;
 }
@@ -265,15 +265,15 @@
   border-collapse: separate;
   border-spacing: 0;
   background: #fff;
-  font-size: 14px;
+  font-size: 12px;
 }
 
 .table th {
   padding: 11px 13px;
-  border-right: 1px solid #e1e8f0;
-  border-bottom: 1px solid #d7e0eb;
-  background: #f0f4f9;
-  color: #213852;
+  border-right: 1px solid var(--univia-border);
+  border-bottom: 1px solid var(--univia-border-strong);
+  background: var(--univia-surface-muted);
+  color: var(--univia-navy-deep);
   font-size: 12px;
   font-weight: 700;
   text-align: left;
@@ -286,9 +286,9 @@
 
 .table td {
   padding: 10px 13px;
-  border-right: 1px solid #e6ecf3;
-  border-bottom: 1px solid #e6ecf3;
-  color: #1d3149;
+  border-right: 1px solid var(--univia-border);
+  border-bottom: 1px solid var(--univia-border);
+  color: var(--univia-ink);
   vertical-align: middle;
 }
 
@@ -301,7 +301,7 @@
 }
 
 .table tbody tr:hover td {
-  background: #f8fafd;
+  background: #FAFBFD;
 }
 
 .courseCell {
@@ -328,26 +328,26 @@
 }
 
 .statePresent {
-  border-color: #c5ead8;
-  background: #e5f6ed;
-  color: #126a4c;
+  border-color: #BFE2CE;
+  background: var(--univia-success-bg);
+  color: var(--univia-success);
 }
 
 .stateAbsent {
-  border-color: #f2cece;
-  background: #fdeaea;
-  color: #a33333;
+  border-color: #E8C9C9;
+  background: var(--univia-danger-bg);
+  color: var(--univia-danger);
 }
 
 .statePending {
-  border-color: #efd8aa;
-  background: #fbf2df;
-  color: #8a5a0b;
+  border-color: #EAD7AF;
+  background: var(--univia-warning-bg);
+  color: var(--univia-warning);
 }
 
 .empty {
   padding: 24px 12px !important;
-  color: #8491a0;
+  color: var(--univia-ink-muted);
   font-style: normal;
   text-align: center;
 }
@@ -364,27 +364,27 @@
 }
 
 .present {
-  border-color: #c5ead8;
-  background: #e5f6ed;
-  color: #126a4c;
+  border-color: #BFE2CE;
+  background: var(--univia-success-bg);
+  color: var(--univia-success);
 }
 
 .nonPointe {
-  border-color: #efd8aa;
-  background: #fbf2df;
-  color: #8a5a0b;
+  border-color: #EAD7AF;
+  background: var(--univia-warning-bg);
+  color: var(--univia-warning);
 }
 
 .absent {
-  border-color: #f2cece;
-  background: #fdeaea;
-  color: #a33333;
+  border-color: #E8C9C9;
+  background: var(--univia-danger-bg);
+  color: var(--univia-danger);
 }
 
 .sansFrais {
-  border-color: #dce3eb;
-  background: #f3f6f9;
-  color: #58697c;
+  border-color: var(--univia-border);
+  background: var(--univia-surface-muted);
+  color: var(--univia-ink-soft);
 }
 
 .button,
@@ -424,14 +424,14 @@
 }
 
 .buttonOutline {
-  border-color: #c6d2e0;
+  border-color: var(--univia-border-strong);
   background: #fff;
   color: var(--univia-navy);
 }
 
 .buttonOutline:hover {
-  border-color: #94a9c1;
-  background: #f5f8fc;
+  border-color: #B9C9DB;
+  background: #F7F9FB;
   text-decoration: none;
 }
 
@@ -444,10 +444,10 @@
 .error {
   margin: 0 0 16px;
   padding: 11px 14px;
-  border: 1px solid #e6bcbc;
+  border: 1px solid #EFCBCB;
   border-radius: 8px;
-  background: #fff1f1;
-  color: #8b2e2e;
+  background: var(--univia-danger-bg);
+  color: var(--univia-danger);
   font-size: 14px;
 }
 
@@ -497,13 +497,13 @@
 }
 
 .summaryLine strong {
-  color: #162536;
+  color: var(--univia-ink);
   font-variant-numeric: tabular-nums;
 }
 
 .printTitle {
   margin: 16px 0 12px;
-  color: #162536;
+  color: var(--univia-ink);
   font-size: 20px;
   font-weight: 750;
 }
@@ -615,7 +615,7 @@
 }
 
 .cardNom {
-  color: #162536;
+  color: var(--univia-ink);
   font-size: 15px;
   font-weight: 700;
 }
@@ -774,7 +774,7 @@
   gap: 12px;
   padding: 11px 14px;
   border-top: 1px solid #e7edf4;
-  color: #263b55;
+  color: var(--univia-ink);
   font-size: 13px;
 }
 .scheduleItem:first-child { border-top: 0; }
