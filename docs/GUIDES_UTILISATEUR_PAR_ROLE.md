@@ -1,375 +1,125 @@
-# UNIVIA — Documentation Utilisateur par Rôle et Guides de Tâches
-
-**Issue** : #235 — Rédiger la documentation utilisateur par rôle et les guides de tâches  
-**Date** : 2026-12-01  
-**Version** : 1.0
-
----
-
-## Vue d'Ensemble des Rôles
-
-| Rôle | Portail | Capacités Principales | Sections Dashboard |
-|------|---------|----------------------|-------------------|
-| **Directeur** | École | Pilotage complet, tout accès | Toutes (27 vues) |
-| **Admin** | École | Gestion équipe + académique + finances | Toutes (27 vues) |
-| **Registrar (Scolarité)** | École | Élèves, inscriptions, presence | Suivi quotidien, Vie scolaire |
-| **Comptable** | École | Frais, paiements, dépenses, exports | Finances |
-| **Enseignant** | École | Pointage, présence, salaire | Enseignants, Présences |
-| **Agent Pointage (PWA)** | PWA Mobile | Scan QR uniquement | — |
-| **Super Admin (DEV)** | Plateforme | Gestion écoles, comptes, audit | Super Admin Console |
-
----
-
-## 🎓 GUIDE DIRECTEUR
+# UNIVIA — Guide utilisateur et limites fonctionnelles
 
-### Accès
-- URL : `https://<slug>.univia.school` → `/dashboard`
-- Redirection automatique après login
+**Issue de suivi :** #235  
+**Version :** 1.1 — 1 décembre 2026  
+**Statut :** guide de cadrage et d'utilisation interne ; ne pas distribuer comme manuel d'un déploiement client avant validation par rôle et version.
 
-### Vues Quotidiennes (Pilotes)
-
-#### 1. Vue Générale (`/dashboard?vue=general`)
-**Objectif** : Vue d'ensemble du jour
-- Planning réel (cours actifs/à venir/terminés)
-- Effectif total, présents, absents
-- Alertes conflits horaires
-- **Filtres** : Date, Classe, Cours
+Ce guide décrit les rôles d'autorisation et les parcours dont l'existence est étayée par le dépôt. Une route, une table ou un helper ne prouve pas qu'un parcours utilisateur complet est disponible en Production.
 
-#### 2. Absences (`/dashboard?vue=absences`)
-**Objectif** : Liste imprimable des absences
-- Élèves × cours terminés sans scan
-- **Export CSV** : Bouton "Exporter" (filtres date/classe/cours)
-- **Impression** : `Ctrl+P` (mise en page dédiée)
-- ⚠️ Ne montre que cours **terminés** ou **journée passée**
-
-#### 3. Classes (`/dashboard?vue=classes`)
-**Objectif** : Synthèse par classe
-- Effectif, taux présence, absences par classe
-- **Filtres** : Date, Classe
-
-#### 4. Cours (`/dashboard?vue=cours`)
-**Objectif** : Détail par cours
-- Pour chaque cours : horaire, salle, professeur, effectif, présents/absents
-- **Filtres** : Date, Classe, Cours
-
-#### 5. Élèves (`/dashboard?vue=eleves`)
-**Objectif** : Historique présence par élève
-- Timeline scans (horodatage Conakry)
-- Statut par cours : Présent / Non pointé / Absent
-- **Filtres** : Date, Classe, Cours, Élève
-
-#### 6. Cartes QR (`/dashboard?vue=cartes`)
-**Objectif** : Génération/impression cartes élèves
-- Filtre par classe
-- Une carte par élève : nom, code QR, classe, école
-- **Impression** : `Ctrl+P` (planches optimisées)
-
-### Vues Finances (Si module activé)
-
-#### 7. Scolarité (`/dashboard?vue=scolarite`)
-- Frais par élève : attendu / réglé / solde / statut
-- Filtres : Classe, Statut (réglé/partiel/impayé/sans frais), Année
-- **Export CSV** + **Impression**
-
-#### 8. Comptabilité (`/dashboard?vue=comptabilite`)
-- Grand livre : recettes (paiements) + dépenses
-- Solde + dépenses par catégorie
-- Filtres : Période (date début/fin)
-- **Export CSV** + **Impression**
-
-### Vues Administration
-
-#### 9. Gestion Élèves (`/dashboard?vue=gestion-eleves`)
-- CRUD élèves : ajouter, modifier, archiver, supprimer (confirmation textuelle)
-- Import CSV/XLSX (max 500 lignes, analyse navigateur)
-
-#### 10. Gestion Cours (`/dashboard?vue=gestion-cours`)
-- CRUD cours : planning hebdomadaire, conflits horaires détectés
-- Association prof/classe/salle
-
-#### 11. Enseignants et Salaires (`/dashboard?vue=enseignants`)
-- Fiches professeurs : taux horaire, affectations cours
-- Activités validées → calcul salaire mensuel
-- Clôture paie (instantané immuable)
-
-#### 12. Saisie Présences (`/dashboard?vue=presences`)
-- Saisie manuelle présence/absence/retard
-- Justification obligatoire pour corrections
-
----
-
-## 📋 GUIDE ADMINISTRATEUR (Admin)
-
-### Différences avec Directeur
-- **Mêmes capacités** sauf : pas d'accès Super Admin Console
-- Peut gérer équipe (inviter/suspendre membres)
-- Accès complet académique + finances
-
-### Tâches Spécifiques Admin
-
-#### Gestion Équipe (`/dashboard?vue=team` ou `/[slug]/team`)
-1. **Inviter membre** : Email + rôle → lien invitation
-2. **Suspendre/Réactiver** : Toggle statut dans liste
-3. **Changer rôle** : Director/Admin/Registrar/Accountant/Teacher
-4. **Lier compte Auth existant** : Endpoint `/api/schools/[slug]/members/link`
+## 1. Rôles et règles d'accès
 
-#### Résolution Conflits
-- Vérifier doublons élèves (QR, nom)
-- Valider corrections présence (avec justification)
-
----
+| Rôle | Appartenance | Périmètre documenté |
+|---|---|---|
+| DEV / Super Admin plateforme | Identité plateforme, sans membership scolaire | Métadonnées de la plateforme via routes dédiées ; aucun accès transversal implicite aux dossiers d'étudiants |
+| Directeur | Membership actif d'un établissement | Pilotage et opérations autorisées par les permissions serveur |
+| Administrateur | Membership actif d'un établissement | Administration scolaire et équipe selon permissions |
+| Responsable Scolarité (registrar) | Membership actif d'un établissement | Opérations académiques autorisées par \`academic_write\` |
+| Comptable | Membership actif d'un établissement | Consultation/saisie financière selon \`finance_read\` / \`finance_write\` et disponibilité du module |
+| Enseignant | Membership actif d'un établissement | Espace et opérations d'enseignement autorisés ; les capacités fines restent à préciser |
+| Agent de pointage | Compte d'établissement autorisé | Scanner PWA/mobile, selon membership, rôle et contexte d'établissement |
 
-## 📚 GUIDE REGISTRAR / SCOLARITÉ (Responsable Scolarité)
+Un compte scolaire appartient à un seul établissement. L'établissement est résolu côté serveur depuis le membership actif ; l'utilisateur ne doit pas choisir ou substituer librement un \`school_id\`.
 
-### Capacités : `school_read`, `academic_write`
+Les capacités actuelles sont des regroupements et ne constituent pas une matrice CRUD exhaustive. Les différences précises entre Directeur et Administrateur, les droits fins sur les finances, les exports et plusieurs actions académiques restent à arbitrer. Voir \`docs/ADMIN_ROLES.md\` et \`docs/architecture/permissions-matrix.md\`.
 
-### Vues Accessibles
-| Vue | Description |
-|-----|-------------|
-| `general`, `absences`, `classes`, `cours`, `eleves`, `cartes` | Suivi quotidien |
-| `gestion-eleves`, `gestion-cours`, `presences` | Vie scolaire |
-| `enseignants` | Lecture seule (affectations) |
-
-### Guides de Tâches
-
-#### Tâche 1 : Nouvel Élève (Inscription Administrative)
-1. Aller à **Gestion Élèves** → "Ajouter élève"
-2. Remplir : Nom, Prénom, Classe, Date naissance (optionnel)
-3. Code QR généré automatiquement (unique par école)
-3. **Optional** : Photo → upload (bucket privé, URL signée)
-4. Valider → Élève visible dans liste + carte QR générée
-
-#### Tâche 2 : Import Lot Élèves (CSV)
-1. Préparer CSV : `nom,prenom,classe_id,date_naissance` (headers exacts)
-2. **Gestion Élèves** → "Importer" → Sélectionner fichier
-3. Aperçu analyse : lignes valides / erreurs détaillées
-4. Confirmer → Import atomique (tout ou rien)
-
-#### Tâche 3 : Archiver Élève (Fin d'année / Départ)
-1. Sélectionner élève → "Archiver"
-2. Confirmer : présences conservées, élève masqué listes actives
-3. **Suppression physique** : Nécessite saisie `SUPPRIMER DEFINITIVEMENT` (⚠️ cascade présences)
-
-#### Tâche 4 : Gestion Cours (Planning)
-1. **Gestion Cours** → "Ajouter cours"
-2. Remplir : Nom, Classe, Jour, Heure début/fin, Salle, Professeur
-3. **Conflits détectés automatiquement** : même prof/classe/salle au même créneau
-4. Valider → Cours visible dans planning + scanner
-
-#### Tâche 5 : Saisie Présence Manuelle
-1. **Saisie Présences** → Sélectionner Élève + Cours + Date
-2. Statut : `Présent` / `Absent` / `Retard`
-3. **Justification obligatoire** (min 3 chars) pour Absent/Retard
-4. Valider → Présence visible immédiatement
-
-#### Tâche 6 : Export Absences (Impression)
-1. **Absences** → Filtrer Date/Classe/Cours
-2. "Exporter CSV" → Fichier `absences-YYYY-MM-DD.csv`
-3. Ou `Ctrl+P` → Impression mise en page officielle
-
----
-
-## 💰 GUIDE COMPTABLE (Accountant)
-
-### Capacités : `finance_read`, `finance_write`
-
-### Vues Accessibles
-| Vue | Description |
-|-----|-------------|
-| `scolarite`, `comptabilite` | Finances uniquement |
-
-### Guides de Tâches
-
-#### Tâche 1 : Créer Frais Scolarité
-1. **Scolarité** → "Nouveau frais"
-2. Remplir : Libellé, Classe, Année scolaire (AAAA-AAAA), Montant GNF (>0), Échéance
-3. Valider → Frais attaché à la classe pour l'année
-
-#### Tâche 2 : Saisir Paiement (Règlement)
-1. **Scolarité** → Élève → "Nouveau règlement"
-2. Choisir : Frais concerné (liste frais de sa classe/année)
-3. Montant GNF, Date réception, Note optionnelle
-4. **Doublon détecté** : Même élève + même frais + même montant + même jour → signalé non bloquant
-5. Valider → Solde mis à jour
-
-#### Tâche 3 : Saisir Dépense
-1. **Comptabilité** → "Nouvelle dépense"
-2. Libellé, Catégorie (liste prédéfinie), Montant GNF, Date, Note
-3. Valider → Apparait dans Grand Livre
-
-#### Tâche 4 : Exports Financiers
-- **Scolarité** → Export CSV (filtres classe/statut/année)
-- **Comptabilité** → Export Grand Livre CSV (filtres période)
-- **Impression** : `Ctrl+P` sur chaque vue
-
-#### Tâche 5 : Suivi Soldes
-- **Scolarité** : Statuts auto-calculés (Réglé / Partiel / Impayé / Sans frais)
-- **Comptabilité** : Solde = Recettes - Dépenses (par période)
-
----
-
-## 👨‍🏫 GUIDE ENSEIGNANT (Teacher)
-
-### Capacités : `teacher_workspace`
-
-### Vues Accessibles
-| Vue | Description |
-|-----|-------------|
-| `enseignants`, `presences` | Espace enseignant |
-
-### Guides de Tâches
-
-#### Tâche 1 : Pointage Élèves (Scanner PWA)
-1. Ouvrir PWA : `https://scan.univia.school` (ou app mobile)
-2. Connexion : Email admin salle + mot de passe
-3. Sélectionner contexte : **Classe + Cours du moment** (cours actifs temps réel)
-4. Scanner QR carte élève
-5. Résultat immédiat : ✅ Confirmé / ⚠️ Doublon / ❌ Erreur
-6. **Hors ligne** : "EN ATTENTE" → Synchro auto au retour réseau
-
-#### Tâche 2 : Saisie Présence Manuelle (Si pas de scanner)
-1. Dashboard Web → **Saisie Présences**
-2. Sélectionner son cours (filtré auto par prof connecté)
-3. Cliquer élève → Statut + Justification
-4. Valider
-
-#### Tâche 3 : Consulter Ses Affectations
-1. **Enseignants** → Sa fiche
-2. Voir : Cours attribués, Classes, Taux horaire
-3. **Activités** → Heures réelles enseignées + validation admin
-
-#### Tâche 4 : Suivi Salaire
-1. **Enseignants** → "Salaire" (onglet)
-2. Mois sélectionné → Détail : Heures validées × Taux horaire
-3. Clôture mensuelle par admin → Instantané immuable
-
----
-
-## 📱 GUIDE AGENT POINTAGE (PWA Scanner Mobile)
-
-### Accès
-- URL : `https://scan.univia.school` (PWA installable)
-- **Pas d'app élève** — Carte physique uniquement
-
-### Flux Quotidien
-
-#### 1. Connexion
-- Email admin salle + Mot de passe
-- Session cookie httpOnly same-origin
-
-#### 2. Choix Contexte (Obligatoire)
-- Liste **Classes** + **Cours actifs maintenant** (Conakry)
-- Optionnel : Salle
-- Un seul cours actif proposé → auto-sélectionné
-- Si ambiguous → choix après scan
-
-#### 3. Scan QR
-- Caméra (BarcodeDetector natif → 0 KB) ou saisie manuelle code
-- Retour serveur : ✅ Enregistré / ⚠️ Doublon / ❌ Erreur
-- Affichage : Nom élève + Cours + Heure locale Conakry
-
-#### 4. Hors Ligne
-- Pointages stockés IndexedDB (`vc-queue-v1`)
-- État **"EN ATTENTE"** (jamais "Confirmé")
-- Synchro auto : retour réseau + ouverture app
-- Doublon serveur = "Confirmé" (pas erreur)
-
-#### 5. Réglages
-- Son (WebAudio généré)
-- Vibration
-- Pas de mode démo forcé / reset en Production
-
----
-
-## 🛠️ GUIDE SUPER ADMIN (DEV - Plateforme)
-
-### Accès
-- Rôle `dev` dans `app_metadata` + `app_user_roles`
-- URL : `/platform/*` (console plateforme)
-
-### Vues Plateforme
-| Page | Description |
-|------|-------------|
-| `/platform/schools` | Liste écoles + actions (créer, suspendre, voir) |
-| `/platform/accounts` | Comptes plateforme + rôles |
-| `/platform/activity` | Journal audit global (DEV uniquement) |
-| `/platform/establishments` | Alias schools |
-
-### Actions Critiques (Nécessitent `requirePlatformDev`)
-
-#### Gestion Écoles
-- Créer école : nom, slug, statut, is_demo
-- Suspendre/Réactiver école
-- Voir toutes écoles (même suspendues)
-
-#### Gestion Comptes Plateforme
-- Créer compte DEV
-- Reset mot de passe
-- Audit logs complets (TOUS les changements)
-
-#### Monitoring
-- Santé DB : `supabase db dump`, migration list
-- Logs API : Dashboard Vercel/Supabase
-
----
-
-## 🔐 RÈGLES TRANSVERSES (Tous Rôles)
-
-### Sécurité
-- **Jamais** de mot de passe par email/Slack
-- Déconnexion : `/api/auth/logout` (invalide session)
-- Changement mot de passe : `/api/auth/password` (12-72 chars UTF-8)
-- Session : Cookie httpOnly same-origin, refresh token rotation
-
-### Isolation Tenant (CRITIQUE)
-- **Un utilisateur = Une seule école** (sauf DEV)
-- Impossible d'accéder données autre école (403 `acces_etablissement_refuse`)
-- Scanner PWA / Mobile : redirigé vers son école automatiquement
-- QR code : validé côté serveur (école + cours actif + anti-doublon)
-
-### Données Élèves (Protection Mineurs)
-- **Minimisation** : Nom, Prénom, Classe, Code QR, Date naissance (optionnel)
-- Photos : Bucket privé, URLs signées (TTL 1h), pas d'URL publique
-- Consentement tuteur : Requis avant upload photo
-- Export RGPD : Endpoint `/export/gdpr` (à implémenter)
-
-### Formats Standards
-| Donnée | Format | Exemple |
-|--------|--------|---------|
-| Date | `YYYY-MM-DD` (ISO) | `2026-12-01` |
-| Heure | `HH:mm` (24h, Conakry) | `14:30` |
-| Montant | Entier GNF | `500000` |
-| QR Code | Alphanumérique max 64 | `ELEVE-12345-ABC` |
-| Année scolaire | `AAAA-AAAA` | `2026-2027` |
-
----
-
-## RÉFÉRENCE RAPIDE : RACCOURCIS CLAVIER
-
-| Action | Raccourci |
-|--------|-----------|
-| Navigation sidebar | `Alt+1` à `Alt+9` (vues) |
-| Filtre date | `Alt+D` |
-| Filtre classe | `Alt+C` |
-| Filtre cours | `Alt+U` |
-| Export CSV | `Alt+E` |
-| Impression | `Ctrl+P` |
-| Nouveau (élève/cours/frais) | `Alt+N` |
-| Recherche élève | `Ctrl+K` |
-
----
-
-## LIENS UTILES
-
-| Ressource | URL |
-|-----------|-----|
-| Dashboard École | `https://<slug>.univia.school/dashboard` |
-| Scanner PWA | `https://scan.univia.school` |
-| Super Admin | `https://univia.school/platform/schools` |
-| API Docs | `docs/INVENTORY_API_ROUTES.md` |
-| Glossaire | `docs/GLOSSAIRE_METIER.md` |
-| Architecture | `docs/produit-architecture.md` |
-
----
-
-**Note** : Cette documentation évolue avec le produit. Toute modification d'interface nécessite mise à jour correspondante.
+## 2. Dashboard d'établissement
+
+Le dashboard existant contient des vues historiques et des espaces tenant-scoped. Leur disponibilité dépend du déploiement, du rôle, du module activé et des contrôles correspondants.
+
+### Direction et administration
+
+Les vues générales, classes, cours, élèves, présences et cartes peuvent servir au suivi quotidien lorsqu'elles sont disponibles pour le rôle. Vérifier la date, la classe et le cours sélectionnés avant d'interpréter un indicateur.
+
+- Une présence est confirmée par une réponse du serveur.
+- Un scan hors ligne est en attente, jamais une présence confirmée.
+- Une absence ne doit pas être calculée pour un cours futur ou encore en cours.
+- Un QR identifie un dossier et ne constitue pas une preuve d'identité physique.
+
+### Cartes QR
+
+Le workspace tenant-scoped \`QrCardsWorkspace\` filtre les cartes par classe, attend le chargement des PNG QR et bloque l'impression si une image n'a pas chargé. Le serveur vérifie le membership, la capacité \`academic_write\` et que l'étudiant appartient au même établissement.
+
+Limite : l'ancien dashboard utilise encore une route QR historique. La migration de toutes les surfaces et les tests d'impression par rôle sont suivis dans #159, #163 et #214. Ne pas considérer l'ensemble du parcours comme validé tant que ces contrôles ne sont pas terminés.
+
+### Scolarité et comptabilité
+
+Des endpoints et vues existent pour les frais, règlements, dépenses et exports. Leur réactivation ou utilisation réelle dépend de la porte Production #113, de la réconciliation #157, des permissions et de la décision de périmètre #190.
+
+Ne pas utiliser ces éléments pour produire un bilan, une comptabilité générale ou un document fiscal officiel. Le périmètre comptable n'est pas validé par un simple endpoint. Les corrections, remboursements, soldes par inscription et rapports cohérents restent suivis dans #190–#196.
+
+## 3. Gestion des étudiants et import
+
+La gestion des étudiants et un import CSV/XLSX (limite d'interface : 500 lignes, fichier de moins de 5 Mo) sont présents dans l'ancien espace de gestion. L'interface prépare un aperçu local des lignes et le serveur vérifie certains champs, classes et doublons avant l'insertion.
+
+**Limite importante :** l'import appelle encore \`POST /api/students/import\`, une route historique sans contexte \`/{slug}\`. L'API ne fournit pas encore le cycle tenant-scoped, la prévisualisation serveur, la reprise par lots et le rapport complet exigés par #222. Ne pas utiliser cet import pour un nouvel établissement tant que la migration et les tests multi-tenant ne sont pas terminés.
+
+L'archivage, l'effacement physique et les demandes liées aux données personnelles doivent suivre une procédure approuvée. Aucune suppression massive ou import réel ne doit être utilisé comme exercice.
+
+## 4. Scanner PWA et application mobile
+
+Le scanner PWA et le client mobile s'appuient sur une session authentifiée et sur le contexte d'établissement obtenu depuis le serveur. La PR #267 corrige le fallback vers les routes globales lorsque le contexte/slug est absent ; attendre la fusion et le déploiement de cette correction avant de présenter ce comportement comme disponible sur la version publiée.
+
+Après déploiement et validation :
+1. Se connecter avec un compte scolaire actif et autorisé.
+2. Vérifier que l'établissement affiché correspond au compte.
+3. Sélectionner une classe et un cours réellement actif.
+4. Scanner une carte ; vérifier la réponse du serveur.
+5. En cas de perte réseau, vérifier que l'état reste **EN ATTENTE**.
+6. Ne considérer le scan confirmé qu'après réponse de confirmation serveur.
+
+Limites restantes :
+- Les files hors ligne ne sont pas encore liées de manière persistante au tenant/compte d'origine.
+- La gestion des files lors d'une déconnexion ou d'un changement de compte reste à terminer (#216, #219).
+- Aucun test physique d'acceptation sur appareil n'est attesté par ce guide.
+
+## 5. Enseignants, évaluations et LMD
+
+Des tables, helpers, endpoints et certains écrans existent pour les enseignants et activités. Ils ne démontrent pas encore un parcours complet d'affectation, de séances prévues/effectuées, de saisie/validation des notes, de délibération et de progression LMD.
+
+Les issues #182–#189 et #265 suivent ces chantiers. Les règles de notation, compensation, capitalisation, rattrapage, redoublement, rémunération et clôture doivent être validées par l'établissement avant d'être codées ou utilisées pour des documents officiels.
+
+## 6. Admissions, étudiants et parents
+
+**Règle produit actuelle du MVP pilote :** les admissions sont traitées manuellement hors UNIVIA ; le workflow candidat complet est post-MVP. Les issues #174–#181 ne constituent pas la preuve qu'un portail candidat ou une conversion admission→étudiant est livré.
+
+Aucun portail Étudiant ou Parent/Tuteur complet n'est attesté par ce guide. Ne pas annoncer de consultation personnelle, consentement parental ou publication de résultats via ces portails tant que #203 et #204 ne sont pas livrées et testées.
+
+## 7. Console plateforme (DEV)
+
+La console plateforme permet de gérer des métadonnées d'établissement et des comptes/événements plateforme dans le périmètre des routes autorisées.
+
+- DEV n'est pas un membre scolaire.
+- DEV ne peut pas ouvrir implicitement les dossiers des établissements.
+- La suspension, la résiliation, les quotas et les abonnements nécessitent des parcours explicitement autorisés et testés.
+- L'accès temporaire de support n'est pas activé ; ne pas l'improviser depuis un compte DEV. Voir #243.
+
+## 8. Confidentialité, exports et support
+
+- L'export RGPD/portabilité complet n'est pas attesté ; les références dans d'anciens guides à \`/export/gdpr\` sont retirées comme fonction disponible. Voir #223 et #227.
+- Les durées de conservation, bases légales, consentements, contrats fournisseurs et coordonnées DPO restent à valider par les responsables compétents.
+- Les demandes de support client avec ticket, priorité, responsable, historique et accès limité ne sont pas encore livrées (#237, #243).
+- Le plan d'incident doit être exercé et les contacts/délais confirmés avant toute promesse client (#238, #239).
+
+## 9. Vérifier une version avant formation ou remise au client
+
+Avant toute session, consigner :
+- version ou commit exact présenté ;
+- établissement et environnement explicitement autorisés ;
+- rôle et membership utilisés ;
+- scénarios réellement exécutés ;
+- fonctions disponibles, limites et erreurs observées ;
+- défauts et actions de suivi.
+
+Les captures et exemples doivent utiliser des données synthétiques dans un contexte de test autorisé. Aucun tenant ou compte de démonstration Production n'est présumé disponible ; se reporter à #228 et aux règles de \`AGENTS.md\`.
+
+## 10. Sources de vérité du dépôt
+
+- \`AGENTS.md\` — consignes et garde-fous du dépôt.
+- \`docs/ADMIN_ROLES.md\` — identité, rôles et accès plateforme/scolaires.
+- \`docs/architecture/permissions-matrix.md\` — capacités et limites d'autorisation.
+- \`docs/produit-architecture.md\` — décisions produit MVP et parcours documentés.
+- \`docs/INVENTORY_API_ROUTES.md\` — inventaire des routes, à actualiser dans #154.
+- \`docs/GLOSSAIRE_METIER.md\` — vocabulaire métier.
+- \`docs/DEFINITION_OF_DONE.md\` — critères de livraison et de validation.
+
+**Statut final :** ce guide vise à éviter les promesses non vérifiées. Il ne certifie ni la disponibilité Production, ni les portails post-MVP, ni la conformité juridique, ni l'achèvement de toutes les issues associées.
