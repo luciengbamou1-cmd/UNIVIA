@@ -170,9 +170,9 @@ Le total 109 est un nombre de fichiers, et non un nombre exact d'opérations HTT
 | Espaces établissement | `/api/schools/{slug}/*` | Base tenant présente ; les permissions fines et les parcours restent suivis dans #163 et les issues métiers |
 | Scanner PWA | Résout le membership via `/api/auth/context`, puis utilise les routes scanner tenant | PR #267 fusionnée (commit `51ce6cd`) ; vérification sur appareils et scénarios réseau reste à faire (#215, #219) |
 | Application Expo | Utilitaire de mapping vers les routes scanner tenant | PR #267 fusionnée (commit `51ce6cd`) ; identité single, purge et liaison des files hors ligne restent à vérifier (#216, #219) |
-| Import d'élèves | `POST /api/students/import` reste historique ; `/api/schools/{slug}/students/import` est présent sur `main` après fusion de PR #268 (commit `9ef3679`). La prévisualisation, reprise idempotente et le rapport d'erreurs restent à valider (#222) |
+| Import d'élèves | `POST /api/students/import`, `POST /api/schools/{slug}/students/import` | L'ancienne route reste historique ; l'endpoint tenant-scoped est livré par PR #268 fusionnée (`9ef3679`). Prévisualisation, reprise idempotente et rapport d'erreurs restent à valider (#222) |
 | Admissions candidat | API d'authentification, candidature, documents et notifications | Endpoints présents ; workflow UI complet post-MVP selon le cadrage produit (#144, #174–#181) |
-| Support établissement | `/api/schools/{slug}/support/tickets/*`, `/api/schools/{slug}/support/incidents/*` et `/api/support/{requests,grants}/*` | Backends tenant-scoped fusionnés dans PR #282 ; UI, pièces jointes, notifications et exercice réel non démontrés (#237, #243) |
+| Support établissement | `/api/schools/{slug}/support/tickets/*`, `/api/schools/{slug}/support/incidents/*`, `/api/support/requests/*` et `/api/support/grants/*` | API tickets/incidents tenant-scoped livrées par PR #282 ; UI, pièces jointes, notifications et exercice réel non démontrés (#237, #243) |
 
 ## Risques et limites
 
