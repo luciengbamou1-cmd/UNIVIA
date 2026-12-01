@@ -4,21 +4,10 @@ import { resolveSchoolAccess } from "@/lib/school-access";
 import { createSupabaseAdmin } from "@/lib/supabase-admin";
 import { applyRateLimit } from "@/lib/rate-limit";
 import { isValidEmailAddress } from "@/lib/validation";
+import { canAssignSchoolMemberRole, canManageSchoolMembers, invitationFailureCode } from "@/lib/school-membership-policy";
 
 type Context = { params: Promise<{ slug: string }> };
-type MemberRole = "director" | "admin" | "accountant" | "registrar" | "teacher";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function canManage(role: string): boolean {
-  return role === "director" || role === "admin";
-}
-
-function canAssign(actorRole: string, targetRole: unknown): targetRole is MemberRole {
-  if (!["director", "admin", "accountant", "registrar", "teacher"].includes(String(targetRole))) return false;
-  if (actorRole === "director") return targetRole !== "director";
-  if (actorRole === "admin") return ["accountant", "registrar", "teacher"].includes(String(targetRole));
-  return false;
-}
 
 async function authorize(request: NextRequest, slug: string) {
   const access = await resolveSchoolAccess(
@@ -27,7 +16,7 @@ async function authorize(request: NextRequest, slug: string) {
     request.cookies.get(REFRESH_COOKIE)?.value
   );
   if (!access.ok) return { response: NextResponse.json({ error: access.error }, { status: access.status }) };
-  if (!canManage(access.access.role)) {
+  if (!canManageSchoolMembers(access.access.role)) {
     return { response: NextResponse.json({ error: "permission_gestion_equipe_requise" }, { status: 403 }) };
   }
   return { access: access.access };
@@ -105,7 +94,7 @@ export async function POST(request: NextRequest, context: Context) {
   const teacherId = typeof body.teacher_id === "string" && body.teacher_id ? body.teacher_id : null;
 
   if (!isValidEmailAddress(email) || fullName.length < 2 || fullName.length > 100 ||
-      !canAssign(guard.access.role, role) || (teacherId && !UUID.test(teacherId)) ||
+      !canAssignSchoolMemberRole(guard.access.role, role) || (teacherId && !UUID.test(teacherId)) ||
       (role === "teacher" && !teacherId) || (role !== "teacher" && teacherId)) {
     return NextResponse.json({ error: "champs_invalides" }, { status: 400 });
   }
@@ -134,7 +123,7 @@ export async function POST(request: NextRequest, context: Context) {
     });
     if (inviteError || !invitation.user) {
       return NextResponse.json({
-        error: inviteError?.message === "User already registered" ? "compte_existant" : "invitation_impossible",
+        error: invitationFailureCode(inviteError?.message),
       }, { status: 409 });
     }
 
