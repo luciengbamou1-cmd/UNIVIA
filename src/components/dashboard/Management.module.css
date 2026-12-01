@@ -260,3 +260,109 @@
   gap: 16px;
   align-items: start;
 }
+
+.tabList {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  padding: 4px;
+  border: 1px solid var(--univia-border);
+  border-radius: 10px;
+  background: #EDF1F6;
+}
+.tab, .tabActive {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--univia-ink-soft);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tabActive {
+  border-color: var(--univia-border);
+  background: #fff;
+  color: var(--univia-navy);
+  box-shadow: var(--univia-shadow-sm);
+}
+.tabCount {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--univia-blue-soft);
+  color: var(--univia-navy);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.notificationList { display: grid; gap: 10px; }
+.notificationItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--univia-border);
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: var(--univia-shadow-sm);
+}
+.notificationUnread {
+  border-left: 3px solid var(--univia-blue);
+  background: #FCFDFF;
+}
+.notificationContent { display: grid; min-width: 0; gap: 8px; }
+.notificationHeading { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+.notificationHeading strong { color: #243B55; font-size: 13px; font-weight: 750; }
+.notificationContent > p { margin: 0; color: var(--univia-ink-soft); font-size: 12px; line-height: 1.6; white-space: pre-wrap; }
+.notificationMeta { display: flex; flex-wrap: wrap; gap: 8px 14px; color: var(--univia-ink-muted); font-size: 10px; }
+.notificationActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+.notificationActions button { min-height: 34px; padding-inline: 10px; font-size: 10px; }
+.notificationAction { width: fit-content; color: var(--univia-navy); font-size: 11px; font-weight: 750; }
+.preferenceGroup {
+  display: grid;
+  gap: 0;
+  border: 1px solid var(--univia-border);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+.preferenceGroup h3 {
+  margin: 0;
+  padding: 13px 15px;
+  border-bottom: 1px solid var(--univia-border);
+  color: #2C435C;
+  font-size: 13px;
+  font-weight: 750;
+}
+.preferenceRow {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 15px;
+  border-bottom: 1px solid #EDF1F5;
+  color: #40546A;
+  font-size: 12px;
+  font-weight: 600;
+}
+.preferenceRow:last-child { border-bottom: 0; }
+.preferenceRow input { width: 17px; height: 17px; accent-color: var(--univia-navy); cursor: pointer; }
+
+@media (max-width: 680px) {
+  .notificationItem { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 13px; }
+  .notificationActions { justify-content: flex-start; }
+  .tabList { width: 100%; }
+  .tab, .tabActive { flex: 1; }
+}
