@@ -68,11 +68,16 @@ async function schoolScopedPath(path: string, token: string | null): Promise<str
 }
 
 export async function identiteScannerCourante(): Promise<ScannerIdentity | null> {
-  const token = await accessToken();
-  if (!token) return null;
-  const path = await schoolScopedPath("/api/scan/context", token);
-  if (!path || !contextResolved || !contextUserId || !contextSchoolSlug) return null;
-  return { userId: contextUserId, schoolSlug: contextSchoolSlug };
+  try {
+    const token = await accessToken();
+    if (!token) return null;
+    const path = await schoolScopedPath("/api/scan/context", token);
+    if (!path || !contextResolved || !contextUserId || !contextSchoolSlug) return null;
+    return { userId: contextUserId, schoolSlug: contextSchoolSlug };
+  } catch {
+    // Offline queue writes and reads fail closed when identity cannot be proven.
+    return null;
+  }
 }
 
 async function api<T>(path: string, init?: RequestInit): Promise<{ status: number; body: T | null }> {
