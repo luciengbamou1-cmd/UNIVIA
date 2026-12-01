@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { REFRESH_COOKIE, requestAccessToken, setSessionCookies } from "@/lib/auth";
 import { resolveSchoolAccess } from "@/lib/school-access";
 import { createSupabaseAdmin } from "@/lib/supabase-admin";
-import { canAssignSchoolMemberRole, canManageSchoolMembers } from "@/lib/school-membership-policy";
+import { canAssignSchoolMemberRole, canManageSchoolMembers, type SchoolMemberRole } from "@/lib/school-membership-policy";
 
 type Context = { params: Promise<{ slug: string; userId: string }> };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -61,7 +61,7 @@ export async function PATCH(request: NextRequest, context: Context) {
       return NextResponse.json({ error: "gestion_admin_reservee_direction" }, { status: 403 });
     }
 
-    const nextRole = body.role === undefined ? target.role as MemberRole : body.role;
+    const nextRole = body.role === undefined ? target.role as SchoolMemberRole : body.role;
     const nextStatus = body.status === undefined ? target.status : body.status;
     let teacherId = body.teacher_id === undefined ? target.teacher_id : body.teacher_id;
 
