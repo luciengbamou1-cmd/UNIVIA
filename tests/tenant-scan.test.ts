@@ -39,5 +39,6 @@ test("PWA scanner resolves account context before tenant operations and fails cl
   assert.match(client, /\/api\/auth\/context/);
   assert.match(client, /\/api\/schools\//);
   assert.match(client, /tenant_context_unavailable/);
-  assert.match(client, /return null/);
+  assert.match(client, /if\s*\(!tenantSlug\)\s*return null/);
+  assert.doesNotMatch(client, /tenantSlug\s*\?[\s\S]{0,300}:\s*url/);
 });
