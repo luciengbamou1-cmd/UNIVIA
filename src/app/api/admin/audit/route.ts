@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { REFRESH_COOKIE, requestAccessToken, requireAdmin, setSessionCookies } from "@/lib/auth";
+import { REFRESH_COOKIE, requestAccessToken, setSessionCookies } from "@/lib/auth";
+import { requirePlatformDev } from "@/lib/platform-access";
 import { createSupabaseAdmin } from "@/lib/supabase-admin";
 import { isIsoDate } from "@/lib/dashboard";
 
@@ -13,7 +14,7 @@ const AUDIT_ACTIONS = new Set([
 ]);
 
 export async function GET(request: NextRequest) {
-  const auth = await requireAdmin(requestAccessToken(request), request.cookies.get(REFRESH_COOKIE)?.value);
+  const auth = await requirePlatformDev(requestAccessToken(request), request.cookies.get(REFRESH_COOKIE)?.value);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const params = request.nextUrl.searchParams;
@@ -57,7 +58,7 @@ export async function GET(request: NextRequest) {
     if (error) return NextResponse.json({ error: "journal_indisponible" }, { status: 500 });
 
     const response = NextResponse.json({ events: data ?? [], page, perPage, total: count ?? 0 });
-    if (auth.session) setSessionCookies(response, auth.session);
+    if (auth.access.session) setSessionCookies(response, auth.access.session);
     return response;
   } catch {
     return NextResponse.json({ error: "configuration_admin_indisponible" }, { status: 503 });
