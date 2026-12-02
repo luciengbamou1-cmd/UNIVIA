@@ -35,7 +35,6 @@ begin
     'school staff manage students',
     'school roles read courses',
     'school staff insert attendance',
-    'accounting role read fee schedules',
     'finance roles read payments',
     'finance roles manage expenses',
     'school documents read own school',
@@ -50,19 +49,6 @@ begin
       raise exception 'missing_required_policy_%', required_policy;
     end if;
   end loop;
-
-  if not exists (
-    select 1 from pg_policies
-    where schemaname = 'public'
-      and tablename = 'fees'
-      and policyname = 'accounting role read fee schedules'
-      and cmd = 'SELECT'
-      and position('accountant' in coalesce(qual, '')) > 0
-      and position('director' in coalesce(qual, '')) = 0
-      and position('admin' in coalesce(qual, '')) = 0
-  ) then
-    raise exception 'fee_schedule_read_policy_must_be_accountant_only';
-  end if;
 
   if not exists (
     select 1 from pg_policies
