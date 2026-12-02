@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { setSessionCookies } from "@/lib/auth";
+import { createSupabaseAdmin } from "@/lib/supabase-admin";
 import { resolveLegacySchoolCapability } from "@/lib/legacy-school-access";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -17,7 +18,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "parametres_invalides" }, { status: 400 });
   }
 
-  const { data: student, error: studentError } = await supabase
+  let admin;
+  try {
+    admin = createSupabaseAdmin();
+  } catch {
+    return NextResponse.json({ error: "configuration_admin_indisponible" }, { status: 503 });
+  }
+  const { data: student, error: studentError } = await admin
     .from("students")
     .select("id,classe_id")
     .eq("id", studentId)

@@ -4,6 +4,14 @@
 
 begin;
 
+drop policy if exists "accounting role read fee schedules" on public.fees;
+create policy "accounting role read fee schedules" on public.fees
+for select to authenticated
+using (
+  school_id = (select private.current_school_id())
+  and (select private.current_school_role()) = 'accountant'
+);
+
 drop policy if exists "admin full access payments" on public.payments;
 drop policy if exists "operational access payments" on public.payments;
 drop policy if exists "school scoped access payments" on public.payments;

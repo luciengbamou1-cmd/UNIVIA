@@ -12,6 +12,7 @@ const policies = [
   "finance roles manage payments",
   "finance roles read expenses",
   "finance roles manage expenses",
+  "accounting role read fee schedules",
 ];
 
 test("payments and expenses RLS policies are tenant-scoped and limited to the accountant role", () => {
@@ -37,6 +38,7 @@ test("finance RLS migration replaces all four existing permissive policies in on
   assert.match(migration, /drop policy if exists "finance roles manage payments"/);
   assert.match(migration, /drop policy if exists "finance roles read expenses"/);
   assert.match(migration, /drop policy if exists "finance roles manage expenses"/);
+  assert.match(migration, /drop policy if exists "accounting role read fee schedules"/);
   for (const legacyPolicy of [
     "admin full access payments",
     "operational access payments",

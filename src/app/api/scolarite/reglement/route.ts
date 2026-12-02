@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { setSessionCookies } from "@/lib/auth";
+import { createSupabaseAdmin } from "@/lib/supabase-admin";
 import { resolveLegacySchoolCapability } from "@/lib/legacy-school-access";
 import { isReglementDuplicate, validateReglement } from "@/lib/scolarite";
 
@@ -41,10 +42,16 @@ export async function POST(request: NextRequest) {
 
 
   // A payment must refer to a fee configured for the selected student's class.
-  // RLS remains the authority for which class rows this account may access.
+  // The privileged lookup is limited to the already-authorized tenant and returns only IDs/class linkage.
+  let admin;
+  try {
+    admin = createSupabaseAdmin();
+  } catch {
+    return NextResponse.json({ error: "configuration_admin_indisponible" }, { status: 503 });
+  }
   const [{ data: student, error: studentError }, { data: fee, error: feeError }] = await Promise.all([
-    supabase.from("students").select("id,classe_id").eq("id", body.student_id!).eq("school_id", schoolId).is("archived_at", null).maybeSingle(),
-    supabase.from("fees").select("id,classe_id").eq("id", body.fee_id!).eq("school_id", schoolId).maybeSingle(),
+    admin.from("students").select("id,classe_id").eq("id", body.student_id!).eq("school_id", schoolId).is("archived_at", null).maybeSingle(),
+    admin.from("fees").select("id,classe_id").eq("id", body.fee_id!).eq("school_id", schoolId).maybeSingle(),
   ]);
   if (studentError || feeError) {
     return NextResponse.json({ error: "erreur_base" }, { status: 500 });

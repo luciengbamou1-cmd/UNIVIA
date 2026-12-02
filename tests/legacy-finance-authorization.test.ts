@@ -38,3 +38,27 @@ test("legacy finance guard resolves the authenticated membership before checking
   assert.match(helper, /roleCanAccess\(account\.role, capability\)/);
   assert.match(helper, /account\.school\.id/);
 });
+
+
+test("legacy accountant views retrieve student/class/fee lookup data only through tenant-filtered server-side queries", () => {
+  for (const path of [
+    "src/app/api/scolarite/route.ts",
+    "src/app/api/scolarite/export/route.ts",
+  ]) {
+    const source = readFileSync(path, "utf8");
+    assert.match(source, /createSupabaseAdmin\(\)/, path + " must use the privileged read boundary");
+    assert.match(source, /admin\.from\("students"\)[\s\S]*?\.eq\("school_id", schoolId\)/, path);
+    assert.match(source, /admin\.from\("classes"\)[\s\S]*?\.eq\("school_id", schoolId\)/, path);
+    assert.match(source, /admin\.from\("fees"\)[\s\S]*?\.eq\("school_id", schoolId\)/, path);
+    assert.match(source, /supabase\.from\("payments"\)[\s\S]*?\.eq\("school_id", schoolId\)/, path);
+  }
+
+  for (const path of [
+    "src/app/api/scolarite/reglements/route.ts",
+    "src/app/api/scolarite/reglement/route.ts",
+  ]) {
+    const source = readFileSync(path, "utf8");
+    assert.match(source, /createSupabaseAdmin\(\)/, path);
+    assert.match(source, /admin\.from\("students"\)[\s\S]*?\.eq\("school_id", schoolId\)/, path);
+  }
+});
