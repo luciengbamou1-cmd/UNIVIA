@@ -353,23 +353,23 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql -h localhost -U postgres -d univia_acl_test -v ON_ERROR_STOP=1 \\
+          psql -h localhost -U postgres -d univia_acl_test -v ON_ERROR_STOP=1 \
             -f supabase/tests/fixtures/public_table_privileges_setup.sql
 
       - name: Apply ACL migration to ephemeral PostgreSQL
         env:
           PGPASSWORD: postgres
         run: |
-          psql -h localhost -U postgres -d univia_acl_test -v ON_ERROR_STOP=1 \\
+          psql -h localhost -U postgres -d univia_acl_test -v ON_ERROR_STOP=1 \
             -f supabase/migrations/20261130010500_restrict_public_table_acl_defaults.sql
 
       - name: Verify effective table privileges and default ACLs
         env:
           PGPASSWORD: postgres
         run: |
-          psql -h localhost -U postgres -d univia_acl_test -v ON_ERROR_STOP=1 \\
+          psql -h localhost -U postgres -d univia_acl_test -v ON_ERROR_STOP=1 \
             -f supabase/tests/public_table_privileges.sql
-          psql -h localhost -U postgres -d univia_acl_test -v ON_ERROR_STOP=1 \\
+          psql -h localhost -U postgres -d univia_acl_test -v ON_ERROR_STOP=1 \
             -f supabase/tests/fixtures/public_table_privileges_future_defaults.sql
 
 # Aggregate status
