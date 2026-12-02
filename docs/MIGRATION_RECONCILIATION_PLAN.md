@@ -6,6 +6,71 @@
 
 ---
 
+## 0. ÉTAT AUTORITATIF — AUDIT READ-ONLY DU 2 DÉCEMBRE 2026
+
+> **IMPORTANT — Ce snapshot remplace les tableaux et recommandations des sections historiques ci-dessous.** Le contenu original du 1er décembre est conservé à titre d'archive, mais ses nombres, son état des tables et ses recommandations de réconciliation ne sont plus fiables. Ne pas exécuter les blocs SQL/destructifs ni les commandes de déploiement de l'archive. Aucune migration Production n'est autorisée par ce document.
+
+### Inventaire des migrations
+
+- Dépôt Git : **35 fichiers** dans `supabase/migrations/` — 30 migrations horodatées et 5 fichiers historiques au format date simple.
+- Historique distant Supabase Production : **8 versions appliquées** :
+  - `20261124133350`
+  - `20261124134547`
+  - `20261125020535`
+  - `20261129003915`
+  - `20261129003920`
+  - `20261129003924`
+  - `20261129003929`
+  - `20261129003933`
+- **22 migrations horodatées locales ne figurent pas dans l'historique distant** ; les 5 fichiers historiques n'y figurent pas non plus. La présence d'un objet SQL ne permet pas de marquer arbitrairement une migration comme appliquée.
+- Écart notable : `20261128221000_teacher_management.sql` est local et absent de l'historique distant, alors que les tables `teachers`, `teacher_activities` et `teacher_payrolls` existent en Production. L'origine exacte de ces objets n'est pas démontrée ; ne pas rejouer la migration sans diff complet.
+
+### Schéma Production constaté
+
+Le schéma `public` contient **14 tables** :
+
+`app_user_roles`, `attendance`, `audit_logs`, `classes`, `courses`, `expenses`, `fees`, `payments`, `school_memberships`, `schools`, `students`, `teacher_activities`, `teacher_payrolls`, `teachers`.
+
+Les tables/modules académiques LMD, admissions/candidats, notifications/journal d'événements et abonnements/entitlements SaaS ne sont pas présents dans le schéma Production inspecté. Les noms exacts testés incluent notamment `academic_years`, `semesters`, `faculties`, `departments`, `lmd_levels`, `programs`, `curriculum_versions`, `administrative_enrollments`, `pedagogical_enrollments`, `candidates`, `admission_applications`, `admission_documents`, `application_events`, `candidate_notifications`, `school_subscriptions`, `school_entitlements` et `notification_templates` ; aucun de ces noms n'a été trouvé.
+
+### Storage et Auth
+
+- Buckets Production : `school-documents` privé ; `students` public.
+- Le bucket `students` contient **0 objet** ; les **1 404** valeurs non nulles de `students.photo_url` sont des chemins root-relative `/students/...`, pas des clés de ce bucket. Aucun fichier/photo n'a été téléchargé ou inspecté.
+- Le bucket `admission-documents` utilisé par le code candidat est absent de Production.
+- Supabase Security Advisor : `auth_leaked_password_protection` toujours WARN ; aucune configuration Auth modifiée.
+
+### Migrations critiques présentes dans Git mais non appliquées
+
+- `20261130010500_restrict_public_table_acl_defaults.sql` — ACL PostgreSQL.
+- `20261130011800_block_platform_dev_tenant_rls_bypass.sql` — retrait du bypass DEV.
+- `20261202000000_audit_enhancements.sql` — audit (corrigée en PR #328, CI PostgreSQL en cours).
+- `20261203000000_student_photos_private_storage.sql` — Storage photos (migration actuelle incomplète, #162).
+- `20261203000001_admissions_system.sql` — admissions (dépendances Production absentes, #317–#320).
+- `20261206000000_plans_entitlements.sql` — SaaS (#307).
+- `20261207000000_notifications_event_log.sql` et `20261209000000_support_notifications_hardening.sql` — notifications (corrigées en PR #329, CI PostgreSQL en cours).
+- `20261210000000_finance_accountant_only_rls.sql` — finances (testée en PR #323 sur PostgreSQL synthétique, CI réussie).
+
+### Preuves CI synthétiques — ne valent pas déploiement
+
+- PR #321 : ACL PostgreSQL 17, CI #46906901061 réussie.
+- PR #322 : isolation tenant DEV, CI #46907131487 réussie.
+- PR #323 : RLS financière, CI #46909134806 réussie.
+- PR #328 : test PostgreSQL audit réussi dans #46912031027 ; autres jobs encore en cours.
+- PR #329 : corrections notification en cours de test ; les premiers runs ont révélé des erreurs SQL corrigées, nouveau run en attente.
+
+### Règle de réconciliation
+
+1. Ne jamais exécuter `supabase db push`, `migration repair`, un `DROP TABLE`, un `TRUNCATE` ou une migration Production depuis ce plan.
+2. Pour chaque migration absente, produire un diff exact entre le schéma attendu et les objets réels, y compris contraintes, index, policies, grants, triggers, fonctions et Storage.
+3. Les migrations « marker » ne peuvent être considérées comme preuve d'application sans validation de chaque objet et dépendance ; ne pas les appliquer pour faire correspondre artificiellement l'historique.
+4. Toute réconciliation Production exige autorisation explicite, sauvegarde vérifiée, plan de rollback non destructif, revue humaine et vérification post-opération.
+5. Les tests PostgreSQL CI doivent rester synthétiques ; aucune donnée réelle d'établissement ne doit être injectée.
+
+> **ARCHIVE — snapshot du 1er décembre 2026, obsolète et non exécutable sans réconciliation avec la section 0.**
+
+---
+
 ## 1. Constat Actuel (Inspection Lecture Seule — 2026-12-01)
 
 ### Migrations Locales (19 fichiers dans `supabase/migrations/`)
