@@ -37,5 +37,15 @@ test("finance RLS migration replaces all four existing permissive policies in on
   assert.match(migration, /drop policy if exists "finance roles manage payments"/);
   assert.match(migration, /drop policy if exists "finance roles read expenses"/);
   assert.match(migration, /drop policy if exists "finance roles manage expenses"/);
+  for (const legacyPolicy of [
+    "admin full access payments",
+    "operational access payments",
+    "school scoped access payments",
+    "admin full access expenses",
+    "operational access expenses",
+    "school scoped access expenses",
+  ]) {
+    assert.match(migration, new RegExp("drop policy if exists \\"" + legacyPolicy + "\\\""), legacyPolicy);
+  }
   assert.match(migration.trimEnd(), /commit;$/);
 });

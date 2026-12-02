@@ -4,6 +4,9 @@
 
 begin;
 
+drop policy if exists "admin full access payments" on public.payments;
+drop policy if exists "operational access payments" on public.payments;
+drop policy if exists "school scoped access payments" on public.payments;
 drop policy if exists "finance roles read payments" on public.payments;
 create policy "finance roles read payments" on public.payments
 for select to authenticated
@@ -24,6 +27,9 @@ with check (
   and (select private.current_school_role()) = 'accountant'
 );
 
+drop policy if exists "admin full access expenses" on public.expenses;
+drop policy if exists "operational access expenses" on public.expenses;
+drop policy if exists "school scoped access expenses" on public.expenses;
 drop policy if exists "finance roles read expenses" on public.expenses;
 create policy "finance roles read expenses" on public.expenses
 for select to authenticated
