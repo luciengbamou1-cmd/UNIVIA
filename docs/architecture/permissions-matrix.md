@@ -1,7 +1,7 @@
 # Matrice des permissions serveur UNIVIA
 
-**Version :** 1.0 — 29 novembre 2026
-**Statut :** capacités générales observées dans le code ; permissions CRUD fines et exceptions métier encore à valider.
+**Version :** 1.1 — 2 décembre 2026
+**Statut :** matrice cible observée dans le code ; conformité Production non acquise ; permissions CRUD fines et exceptions métier encore à valider.
 
 ## Invariants d'identité et de contexte
 
@@ -9,7 +9,7 @@
 2. Le tenant courant est résolu depuis l'identité authentifiée et le membership actif. Le slug d'URL ne prouve pas l'appartenance.
 3. `dev` est un rôle plateforme, jamais un `SchoolRole` ni un membership scolaire.
 4. Les routes plateforme sont réservées à `requirePlatformDev` et n'ouvrent pas les données scolaires.
-5. Le bypass RLS général de `private.is_platform_admin()` est désactivé par la migration dédiée.
+5. Le code contient une migration qui désactive le bypass RLS général de `private.is_platform_admin()` ; cette migration n'est pas enregistrée dans l'historique Supabase Production consulté, où le bypass reste actif.
 6. `service_role` contourne RLS ; son usage reste côté serveur et ne remplace jamais l'autorisation métier.
 7. Les entitlements d'un tenant sont distincts des permissions individuelles.
 
@@ -66,6 +66,17 @@ Les mentions « selon RLS » indiquent que des contrôles existent dans les migr
 6. Terminer l'alignement des anciennes routes de configuration `/api/scolarite/frais` et décider explicitement qui peut consulter/créer les grilles tarifaires. Les routes historiques de détail individuel, règlement et comptabilité sont désormais protégées par `student_finance_read` ou `finance_write` selon l'action.
 7. Définir un workflow de support plateforme avec justification, scope tenant/ressource, durée, approbation, audit et révocation. Aucun accès transversal n'est actif par défaut.
 8. Appliquer les entitlements #208/#209 aux pages, API, exports, mobile et tâches.
+
+
+## Écart critique entre code et Production — 2 décembre 2026
+
+La matrice ci-dessus décrit le comportement cible du code, pas les permissions effectives actuellement installées dans Supabase Production.
+
+- Production : les policies `payments` et `expenses` autorisent encore `private.is_platform_admin()` et les rôles `director`, `admin`, `accountant`.
+- Production : le rôle PostgreSQL `authenticated` possède encore des privilèges structurels `TRUNCATE`, `REFERENCES`, `TRIGGER` et `MAINTAIN` sur les tables financières.
+- Les migrations `20261130010500`, `20261130011800` et `20261210000000` existent dans Git mais ne figurent pas dans l'historique distant consulté.
+- PR #321, #322 et #323 ajoutent des tests d'intégration PostgreSQL 17 sur des bases synthétiques. Les CI #46906901061, #46907131487 et #46907698065 ont réussi ; ces résultats ne prouvent pas le déploiement Production.
+- Aucun changement Production n'est autorisé par la seule présence d'une migration ou d'une PR. Les issues #130, #142, #304, #308 et #309 restent ouvertes jusqu'à revue, autorisation et vérification post-déploiement.
 
 ## Tests exigés
 
