@@ -179,7 +179,7 @@ La matrice coarse-grained actuelle est :
 | `GET/POST /api/schools/{slug}/teachers` | Lecture pour dev, director, admin, registrar ; création pour dev, director, admin | Gestion des fiches enseignants, pas des admissions. |
 | `GET/POST /api/schools/{slug}/members` | Gestion par dev, director ou admin | Invitations et membership d'établissement ; il ne s'agit pas de candidatures universitaires. |
 
-Les endpoints historiques `/api/scolarite/*` et `/api/comptabilite/*` existent aussi. Ils ne doivent pas être assimilés aux futurs contrats Admissions et ne doivent pas être réutilisés pour contourner le contexte tenant.
+Les endpoints historiques `/api/scolarite/*` et `/api/comptabilite/*` existent aussi. Les lectures détaillées et les écritures financières historiques utilisent désormais les capacités `student_finance_read` / `finance_write` après résolution du membership. Les routes `/api/scolarite/frais` restent dédiées aux grilles tarifaires. Ces endpoints ne doivent pas être assimilés aux futurs contrats Admissions ni réutilisés pour contourner le contexte tenant.
 
 ### 5.3 Tables et objets observés
 

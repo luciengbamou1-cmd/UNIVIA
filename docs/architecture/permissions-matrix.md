@@ -50,7 +50,7 @@ Les mentions « selon RLS » indiquent que des contrôles existent dans les migr
 - `resolveSignedInAccount` vérifie le JWT et résout le rôle plateforme ou le membership scolaire ; un membership suspendu ou absent est refusé une fois la table installée.
 - `resolveSchoolAccess` exige un rôle scolaire connu et l'égalité entre le slug demandé et celui du membership.
 - `roleCanAccess` contient la matrice coarse-grained ; `academic_read` / `academic_write` protègent les opérations académiques. `finance_read` limite les agrégats financiers, `student_finance_read` les comptes individuels et `finance_write` les écritures comptables ; `isSchoolRole` exclut les rôles plateforme.
-- `requireAdmin` reste réservé aux anciennes routes scolaires non migrées et accepte `director`/`admin` avec membership actif. Le fallback legacy n'est permis que si la table membership n'existe réellement pas.
+- `requireAdmin` reste réservé aux routes historiques dont le contrat exige encore `director`/`admin` ; le fallback legacy n'est permis que si la table membership n'existe réellement pas. Les anciennes routes de compte financier détaillé (`/api/scolarite`, `/api/scolarite/reglements`, leurs exports et `/api/comptabilite/*`) utilisent maintenant `resolveLegacySchoolCapability` : `student_finance_read` pour les consultations/exportations détaillés et `finance_write` pour les écritures. Les routes historiques `/api/scolarite/frais` de consultation/création des grilles tarifaires restent sous `requireAdmin` et ne retournent pas le compte financier individuel.
 - `requirePlatformDev` protège les API plateforme à privilèges élevés ; il ne donne aucun accès tenant.
 - Les routes `/api/schools/{slug}/...` doivent résoudre le tenant, tester la permission/action et filtrer les requêtes par `school_id`.
 - Les routes `/api/platform/...` et les endpoints plateforme dédiés peuvent utiliser `service_role` côté serveur uniquement après le garde DEV ; les écritures doivent être auditées.
@@ -62,7 +62,7 @@ Les mentions « selon RLS » indiquent que des contrôles existent dans les migr
 3. Définir la vue minimale de situation de paiement de Scolarité sans exposition de montant, reçu ou détail comptable non nécessaire.
 4. Définir publication et correction des notes, délibérations et accès enseignants au-delà des cours attribués.
 5. Spécifier autorisations d'exports, audit scolaire, QR, scanner, mobile et traitements différés.
-6. Retirer ou aligner les anciennes routes `/api/scolarite/reglement` et `/api/comptabilite/*`. La différence actuelle `requireAdmin` vs `finance_write` n'est pas élargie par cette correction.
+6. Terminer l'alignement des anciennes routes de configuration `/api/scolarite/frais` et décider explicitement qui peut consulter/créer les grilles tarifaires. Les routes historiques de détail individuel, règlement et comptabilité sont désormais protégées par `student_finance_read` ou `finance_write` selon l'action.
 7. Définir un workflow de support plateforme avec justification, scope tenant/ressource, durée, approbation, audit et révocation. Aucun accès transversal n'est actif par défaut.
 8. Appliquer les entitlements #208/#209 aux pages, API, exports, mobile et tâches.
 

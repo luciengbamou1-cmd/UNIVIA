@@ -8,7 +8,7 @@ import { isIsoDate } from "@/lib/dashboard";
  * GET /api/comptabilite — service comptabilité (recettes + dépenses + solde).
  * Params : from?, to? (dates ISO, période inclusive).
  * Réponse : grand livre, dépenses par catégorie, totaux (recettes/dépenses/solde).
- * Accès protégé par la session admin ; RLS filtre côté base.
+ * Accès réservé à la Comptabilité par `student_finance_read` ; RLS filtre côté base.
  *
  * Recettes = règlements de frais (`payments`, voir scolarité).
  * Dépenses = table `expenses` (supabase/migrations/2026-11-16_depenses.sql).

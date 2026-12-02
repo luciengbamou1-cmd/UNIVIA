@@ -8,7 +8,7 @@ import { isMissingStudentPhotoUrlColumn } from "@/lib/student-photo-compat";
  * GET /api/scolarite — service scolarité (frais).
  * Params : classe?, statut? (regle | partiel | impaye | sans-frais).
  * Réponse : lignes par élève (attendu / réglé / solde / statut), résumé par
- * classe et totaux. Accès protégé par la session admin ; RLS filtre côté base.
+ * classe et totaux. Accès réservé à la Comptabilité par `student_finance_read` ; RLS filtre côté base.
  *
  * Note : dépend des tables `fees` et `payments`
  * (supabase/migrations/2026-11-16_frais_scolarite.sql). Tant que la migration
