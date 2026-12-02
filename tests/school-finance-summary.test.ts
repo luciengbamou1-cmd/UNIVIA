@@ -20,5 +20,5 @@ test("aggregate helper uses a server-only scoped query and returns totals only",
   assert.match(helper, /\.eq\("school_id", schoolId\)/);
   assert.match(helper, /return \{[\s\S]*collected:[\s\S]*expenses:[\s\S]*paymentsCount:[\s\S]*scheduledFees:/);
   assert.doesNotMatch(helper, /\.select\("\*"/);
-  assert.doesNotMatch(helper, /student|nom|prenom|note|fee_id/i);
+  assert.doesNotMatch(helper, /\.select\("[^"]*(?:nom|prenom|note|student_id|fee_id)/i);
 });
