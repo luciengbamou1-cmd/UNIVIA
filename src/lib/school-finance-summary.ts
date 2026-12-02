@@ -2,6 +2,7 @@ import "server-only";
 
 import { createSupabaseAdmin } from "@/lib/supabase-admin";
 import { sumPagedAmounts } from "@/lib/paged-financial-totals";
+import { roleCanAccess, type SchoolRole } from "@/lib/school-permissions";
 
 export type SchoolFinanceSummary = {
   collected: number;
@@ -21,8 +22,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
  * finance_read before invoking this helper.
  */
 export async function getSchoolFinanceSummary(
-  schoolId: string
+  access: { school: { id: string }; role: SchoolRole }
 ): Promise<SchoolFinanceSummary> {
+  if (!roleCanAccess(access.role, "finance_read")) {
+    throw new Error("school_finance_summary_permission_denied");
+  }
+
+  const schoolId = access.school.id;
   if (!UUID.test(schoolId)) {
     throw new Error("school_finance_summary_invalid_school");
   }

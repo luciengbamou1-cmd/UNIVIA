@@ -16,6 +16,8 @@ test("aggregate financial indicators require the caller to guard finance_read", 
 test("aggregate helper uses a server-only scoped query and returns totals only", () => {
   assert.match(helper, /import "server-only"/);
   assert.match(helper, /createSupabaseAdmin\(\)/);
+  assert.match(helper, /roleCanAccess\(access\.role,\s*"finance_read"\)/);
+  assert.match(helper, /if \(!roleCanAccess\(access\.role,\s*"finance_read"\)\)/);
   assert.match(helper, /\.select\("id,montant_gnf"\)/);
   assert.match(helper, /\.eq\("school_id", schoolId\)/);
   assert.match(helper, /return \{[\s\S]*collected:[\s\S]*expenses:[\s\S]*paymentsCount:[\s\S]*scheduledFees:/);

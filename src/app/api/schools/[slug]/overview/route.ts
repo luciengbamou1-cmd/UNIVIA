@@ -41,7 +41,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ slu
     try {
       // finance_read permits aggregate indicators only; individual ledgers remain
       // behind student_finance_read and accountant-only RLS policies.
-      const summary = await getSchoolFinanceSummary(school.id);
+      const summary = await getSchoolFinanceSummary(access);
       finance = {
         collected: summary.collected,
         expenses: summary.expenses,

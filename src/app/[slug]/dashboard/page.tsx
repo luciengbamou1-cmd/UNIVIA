@@ -91,7 +91,7 @@ export default async function SchoolDashboardPage({ params }: { params: Promise<
     try {
       // Direction/Admin receive aggregate indicators only; no individual
       // payment or expense rows are exposed by this helper.
-      const finance = await getSchoolFinanceSummary(school.id);
+      const finance = await getSchoolFinanceSummary(access);
       collected = finance.collected;
       expensesTotal = finance.expenses;
       scheduledFees = finance.scheduledFees;
