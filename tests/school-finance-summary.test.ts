@@ -1,0 +1,24 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const helper = readFileSync("src/lib/school-finance-summary.ts", "utf8");
+const overview = readFileSync("src/app/api/schools/[slug]/overview/route.ts", "utf8");
+const dashboard = readFileSync("src/app/[slug]/dashboard/page.tsx", "utf8");
+
+test("aggregate financial indicators require the caller to guard finance_read", () => {
+  assert.match(overview, /roleCanAccess\(role,\s*"finance_read"\)/);
+  assert.match(overview, /if \(canFinance\)[\s\S]*?getSchoolFinanceSummary\(school\.id\)/);
+  assert.match(dashboard, /roleCanAccess\(role,\s*"finance_read"\)/);
+  assert.match(dashboard, /if \(canFinance\)[\s\S]*?getSchoolFinanceSummary\(school\.id\)/);
+});
+
+test("aggregate helper uses a server-only scoped query and returns totals only", () => {
+  assert.match(helper, /import "server-only"/);
+  assert.match(helper, /createSupabaseAdmin\(\)/);
+  assert.match(helper, /\.select\("id,montant_gnf"\)/);
+  assert.match(helper, /\.eq\("school_id", schoolId\)/);
+  assert.match(helper, /return \{[\s\S]*collected:[\s\S]*expenses:[\s\S]*paymentsCount:[\s\S]*scheduledFees:/);
+  assert.doesNotMatch(helper, /\.select\("\*"/);
+  assert.doesNotMatch(helper, /student|nom|prenom|note|fee_id/i);
+});
