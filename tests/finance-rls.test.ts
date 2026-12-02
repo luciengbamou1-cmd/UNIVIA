@@ -25,7 +25,7 @@ test("payments and expenses RLS policies are tenant-scoped and limited to the ac
     const statement = migration.slice(start, end + 1);
 
     assert.match(statement, /private\.current_school_id\(\)/, name + " must be tenant-scoped");
-    assert.match(statement, /private\.current_school_role\(\)\s*=\s*'accountant'/, name + " must require accountant");
+    assert.match(statement, /private\.current_school_role\(\)\)\s*=\s*'accountant'/, name + " must require accountant");
     assert.doesNotMatch(statement, /'director'|'admin'|'registrar'|'teacher'/, name + " must not grant other school roles");
     assert.doesNotMatch(statement, /private\.is_platform_admin\(\)/, name + " must not add a platform bypass");
   }
