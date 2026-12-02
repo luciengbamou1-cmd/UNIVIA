@@ -6,16 +6,55 @@ import process from 'node:process';
 
 const require = createRequire(import.meta.url);
 
+/**
+ * Adapts node-tar v8's Promise/input API to the Writable stream API expected
+ * by Expo SDK 51's @expo/cli 0.18.x npm template downloader.
+ */
+export function createTarV8LegacyStreamCompat(tarNamespace) {
+  const { PassThrough, Writable } = require('node:stream');
+
+  return {
+    ...tarNamespace,
+    extract(options, fileList) {
+      const input = new PassThrough();
+      const extraction = tarNamespace.extract({ ...options, input }, fileList);
+
+      const output = new Writable({
+        write(chunk, encoding, callback) {
+          if (input.write(chunk)) {
+            callback();
+          } else {
+            input.once('drain', callback);
+          }
+        },
+        final(callback) {
+          input.end();
+          extraction.then(() => callback(), callback);
+        },
+        destroy(error, callback) {
+          input.destroy(error ?? undefined);
+          callback(error);
+        },
+      });
+
+      extraction.catch((error) => output.destroy(error));
+      return output;
+    },
+  };
+}
+
 export function patchExpoCliTarImport(source) {
   const compiledDefaultImport =
-    /((?:const|let|var)\s+)([A-Za-z_$][\w$]*)(\s*=\s*)(?:\/\*#__PURE__\*\/\s*)?_interopRequireDefault\s*\(\s*require\(\s*(['"])tar\4\s*\)\s*\)\s*;?/g;
+    /((?:const|let|var)\\s+)([A-Za-z_$][\\w$]*)(\\s*=\\s*)(?:\\/\\*#__PURE__\\*\\/\\s*)?_interopRequireDefault\\s*\\(\\s*require\\(\\s*(['"])tar\\4\\s*\\)\\s*\\)\\s*;?/g;
 
   const matches = [...source.matchAll(compiledDefaultImport)];
   if (matches.length > 0) {
+    const compatibilityFactory =
+      '(' + createTarV8LegacyStreamCompat.toString() + ')(require("tar"))';
     const patched = source.replace(
       compiledDefaultImport,
       (_match, declaration, binding, assignment) =>
-        declaration + binding + assignment + '{ default: require("tar") };'
+        declaration + binding + assignment + '{ default: ' + compatibilityFactory + ' };'
     );
     return {
       source: patched,
@@ -26,7 +65,7 @@ export function patchExpoCliTarImport(source) {
   }
 
   const alreadyPatched =
-    /(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*\{\s*default:\s*require\(\s*(['"])tar\1\s*\)\s*\}/;
+    /(?:const|let|var)\\s+[A-Za-z_$][\\w$]*\\s*=\\s*\\{\\s*default:\\s*\\(function createTarV8LegacyStreamCompat\\(/;
   if (alreadyPatched.test(source)) {
     return { source, changed: false, replacements: 0, bindings: [] };
   }
@@ -38,7 +77,7 @@ export function patchExpoCliTarImport(source) {
 
 async function main() {
   if (process.env.npm_config_package_lock_only === 'true') {
-    process.stdout.write('[expo-cli-tar-patch] Skipped during package-lock-only resolution.\n');
+    process.stdout.write('[expo-cli-tar-patch] Skipped during package-lock-only resolution.\\n');
     return;
   }
 
@@ -64,21 +103,21 @@ async function main() {
   if (result.changed) {
     await writeFile(targetFile, result.source, 'utf8');
     process.stdout.write(
-      '[expo-cli-tar-patch] Wrapped tar CommonJS namespace as a default export (' +
+      '[expo-cli-tar-patch] Added node-tar v8 Writable-stream compatibility (' +
       result.replacements +
       ' import(s): ' +
       result.bindings.join(', ') +
-      ').\n'
+      ').\\n'
     );
   } else {
-    process.stdout.write('[expo-cli-tar-patch] @expo/cli tar default interop verified.\n');
+    process.stdout.write('[expo-cli-tar-patch] @expo/cli tar compatibility verified.\\n');
   }
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   main().catch((error) => {
-    process.stderr.write('[expo-cli-tar-patch] ' + error.message + '\n');
+    process.stderr.write('[expo-cli-tar-patch] ' + error.message + '\\n');
     process.exitCode = 1;
   });
 }
