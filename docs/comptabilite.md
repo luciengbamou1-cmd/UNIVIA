@@ -8,7 +8,7 @@
 >
 > **Réserve de sécurité** : l'audit ACL a relevé `TRUNCATE`, `REFERENCES`, `TRIGGER` et `MAINTAIN` accordés directement à `authenticated` sur `expenses` et les autres tables métier. RLS ne neutralise pas `TRUNCATE`. Le correctif est suivi dans #163 et n'a pas été appliqué sur Production.
 >
-> **Limite multi-écoles** : les routes legacy restent distinctes des API tenant-scoped `/api/schools/<slug>/accounting/...`. Les nouveaux parcours d'établissement doivent utiliser les routes tenant-scoped et leurs contrôles `finance_read` / `finance_write`, pas déduire l'appartenance depuis un slug fourni par le navigateur.
+> **Limite multi-écoles et permissions** : les routes legacy restent distinctes des API tenant-scoped `/api/schools/<slug>/accounting/...`. Sur les routes tenant-scoped, `finance_read` expose seulement les indicateurs agrégés, `student_finance_read` protège la consultation des comptes individuels (Comptabilité uniquement) et `finance_write` autorise les écritures comptables (Comptabilité uniquement). Ces contrôles sont indépendants de l'appartenance tenant résolue côté serveur. Les routes legacy `/api/comptabilite/*` ne sont pas modifiées par cette règle.
 
 
 ## Objectif

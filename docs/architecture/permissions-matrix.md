@@ -15,14 +15,16 @@
 
 ## Capacités coarse-grained actuellement codées
 
-| Rôle | school_read | academic_read | academic_write | finance_read | finance_write | teacher_workspace | Accès plateforme |
-|---|---:|---:|---:|---:|---:|---|
-| `dev` | Non | Non | Non | Non | Non | Non | Oui, API plateforme dédiée |
-| `director` | Oui* | Oui* | Oui* | Oui* | Oui* | Non | Non |
-| `admin` | Oui* | Oui* | Oui* | Oui* | Oui* | Non | Non |
-| `accountant` | Oui* | Non | Non | Oui* | Oui* | Non | Non |
-| `registrar` | Oui* | Oui* | Oui* | Non | Non | Non | Non |
-| `teacher` | Oui* | Non | Non | Non | Non | Oui* | Non |
+| Rôle | school_read | academic_read | academic_write | finance_read | finance_write | student_finance_read | teacher_workspace | Accès plateforme |
+|---|---:|---:|---:|---:|---:|---:|---|---|
+| `dev` | Non | Non | Non | Non | Non | Non | Non | Oui, API plateforme dédiée |
+| `director` | Oui* | Oui* | Oui* | Oui* | Non | Non | Non | Non |
+| `admin` | Oui* | Oui* | Oui* | Oui* | Non | Non | Non | Non |
+| `accountant` | Oui* | Non | Non | Oui* | Oui* | Oui* | Non | Non |
+| `registrar` | Oui* | Oui* | Oui* | Non | Non | Non | Non | Non |
+| `teacher` | Oui* | Non | Non | Non | Non | Non | Oui* | Non |
+
+`finance_read` expose uniquement les indicateurs financiers agrégés nécessaires au pilotage et aux rapports. `student_finance_read` protège les comptes financiers individuels et leurs détails ; seule la Comptabilité en dispose. `finance_write` autorise les écritures opérationnelles de paiement et de dépense ; seule la Comptabilité en dispose dans cette matrice.
 
 `*` Les capacités sont des regroupements, pas des autorisations universelles sur toutes les tables et tous les verbes. Les routes peuvent imposer une affectation à un cours, une classe, une période ou un état particulier ; RLS restreint les lignes et colonnes.
 
@@ -34,8 +36,9 @@
 | Données académiques | Selon permission et RLS | Selon délégation et RLS | Non par défaut | Opérations scolarité | Lecture et présence affectées | Non |
 | Dossier étudiant | Selon besoin et RLS | Selon délégation et RLS | Non | Opérations scolarité | Données minimales des groupes affectés | Non |
 | Frais et grilles de frais | Selon RLS | Selon RLS | Consultation selon endpoint | Gestion métier prévue | Non | Non |
-| Paiements et règlements | `finance_*` | `finance_*` | `finance_*` | Non via capability ; statut minimal non spécifié | Non | Non |
-| Dépenses | `finance_*` | `finance_*` | `finance_*` | Non | Non | Non |
+| Indicateurs financiers agrégés | `finance_read` | `finance_read` | `finance_read` | Non | Non | Non |
+| Comptes financiers individuels et détail des paiements par étudiant | Non | Non | `student_finance_read` | Non | Non | Non |
+| Enregistrement des paiements et des dépenses | Non | Non | `finance_write` | Non | Non | Non |
 | Présences et QR | Selon permission, cours et RLS | Selon permission et RLS | Non | Saisie/contrôle selon RLS | Cours attribués uniquement | Non |
 | Gestion des memberships scolaires | Selon API et délégation | Selon API et délégation | Non | Non | Non | Pas via tenant ; provisionnement plateforme distinct |
 | Journal d'audit plateforme | Non | Non | Non | Non | Non | Oui, API d'audit dédiée |
@@ -46,7 +49,7 @@ Les mentions « selon RLS » indiquent que des contrôles existent dans les migr
 
 - `resolveSignedInAccount` vérifie le JWT et résout le rôle plateforme ou le membership scolaire ; un membership suspendu ou absent est refusé une fois la table installée.
 - `resolveSchoolAccess` exige un rôle scolaire connu et l'égalité entre le slug demandé et celui du membership.
-- `roleCanAccess` contient la matrice coarse-grained ; `academic_read` autorise la lecture des inscriptions académiques indépendamment de la comptabilité, tandis que `academic_write` autorise les opérations de création/modification ; `isSchoolRole` exclut les rôles plateforme.
+- `roleCanAccess` contient la matrice coarse-grained ; `academic_read` / `academic_write` protègent les opérations académiques. `finance_read` limite les agrégats financiers, `student_finance_read` les comptes individuels et `finance_write` les écritures comptables ; `isSchoolRole` exclut les rôles plateforme.
 - `requireAdmin` reste réservé aux anciennes routes scolaires non migrées et accepte `director`/`admin` avec membership actif. Le fallback legacy n'est permis que si la table membership n'existe réellement pas.
 - `requirePlatformDev` protège les API plateforme à privilèges élevés ; il ne donne aucun accès tenant.
 - Les routes `/api/schools/{slug}/...` doivent résoudre le tenant, tester la permission/action et filtrer les requêtes par `school_id`.
