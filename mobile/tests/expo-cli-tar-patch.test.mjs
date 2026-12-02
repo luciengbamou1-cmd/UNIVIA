@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createReadStream } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { PassThrough, Readable } from 'node:stream';
+import { mkdtemp, readFile, rm, writeFile, mkdir } from 'node:fs/promises';
+import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,22 +16,22 @@ test('wraps Expo CLI tar import with the v8 Writable-stream compatibility adapte
   const source = [
     'const data = /*#__PURE__*/ _interopRequireDefault(require("tar"));',
     'const other = /*#__PURE__*/ _interopRequireDefault(require("other"));',
-  ].join('\\n');
+  ].join('\n');
   const result = patchExpoCliTarImport(source);
   assert.equal(result.changed, true);
   assert.equal(result.replacements, 1);
   assert.deepEqual(result.bindings, ['data']);
   assert.match(result.source, /createTarV8LegacyStreamCompat/);
-  assert.match(result.source, /default:\\s*\\(function createTarV8LegacyStreamCompat/);
-  assert.match(result.source, /require\\("tar"\\)/);
-  assert.match(result.source, /const other = .*require\\("other"\\)/);
+  assert.match(result.source, /default:\s*\(function createTarV8LegacyStreamCompat/);
+  assert.match(result.source, /require\("tar"\)/);
+  assert.match(result.source, /const other = .*require\("other"\)/);
 });
 
 test('supports non-minified CommonJS declaration spacing and quote styles', () => {
   const source = "var tarClient = _interopRequireDefault(require('tar'));";
   const result = patchExpoCliTarImport(source);
   assert.equal(result.changed, true);
-  assert.match(result.source, /var tarClient = \\{ default: \\(function createTarV8LegacyStreamCompat/);
+  assert.match(result.source, /var tarClient = \{ default: \(function createTarV8LegacyStreamCompat/);
 });
 
 test('is idempotent after the compatibility adapter has been injected', () => {
@@ -48,8 +48,8 @@ test('bridges Expo SDK 51 stream extraction to node-tar v8 and waits for extract
   const archivePath = join(root, 'template.tgz');
 
   try {
-    await import('node:fs/promises').then(({ mkdir }) => mkdir(sourceDir));
-    await import('node:fs/promises').then(({ mkdir }) => mkdir(outputDir));
+    await mkdir(sourceDir);
+    await mkdir(outputDir);
     await writeFile(join(sourceDir, 'package.json'), '{"name":"fixture-template"}');
     await tar.c({ gzip: true, cwd: sourceDir, file: archivePath }, ['package.json']);
 
