@@ -8,9 +8,9 @@ const dashboard = readFileSync("src/app/[slug]/dashboard/page.tsx", "utf8");
 
 test("aggregate financial indicators require the caller to guard finance_read", () => {
   assert.match(overview, /roleCanAccess\(role,\s*"finance_read"\)/);
-  assert.match(overview, /if \(canFinance\)[\s\S]*?getSchoolFinanceSummary\(school\.id\)/);
+  assert.match(overview, /if \(canFinance\)[\s\S]*?getSchoolFinanceSummary\(access\)/);
   assert.match(dashboard, /roleCanAccess\(role,\s*"finance_read"\)/);
-  assert.match(dashboard, /if \(canFinance\)[\s\S]*?getSchoolFinanceSummary\(school\.id\)/);
+  assert.match(dashboard, /if \(canFinance\)[\s\S]*?getSchoolFinanceSummary\(access\)/);
 });
 
 test("aggregate helper uses a server-only scoped query and returns totals only", () => {
