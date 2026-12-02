@@ -22,7 +22,7 @@ Toutes les routes `/api/schools/<slug>/...` résolvent le slug côté serveur av
 - `GET/POST /api/schools/<slug>/students` : rechercher/lister et créer des élèves.
 - `GET/POST /api/schools/<slug>/attendance` : consulter les présences et enregistrer une saisie manuelle depuis le workspace Vie scolaire.
 - `GET/POST /api/schools/<slug>/school-life/fees` : consulter et créer les grilles de frais par classe.
-- `GET /api/schools/<slug>/accounting` : synthèse financière de l'établissement.
+- `GET /api/schools/<slug>/accounting` : grand livre détaillé (paiements et dépenses), réservé à `accountant` via `student_finance_read` ; les agrégats destinés à Direction/Administration sont exposés séparément par `/api/schools/<slug>/overview` via `finance_read`.
 - `GET /api/schools/<slug>/accounting/lookup?q=...` : recherche minimale d'un élève pour rattacher un règlement ; seules les informations nécessaires à la facturation sont renvoyées.
 - `POST /api/schools/<slug>/accounting/payments` : enregistrer un règlement et signaler une saisie identique.
 - `POST /api/schools/<slug>/accounting/expenses` : enregistrer une dépense.
