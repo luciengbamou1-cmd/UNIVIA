@@ -1,11 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import {
-  REFRESH_COOKIE,
-  requestAccessToken,
-  createServerSupabase,
-  requireAdmin,
-  setSessionCookies,
-} from "@/lib/auth";
+import { setSessionCookies } from "@/lib/auth";
+import { resolveLegacySchoolCapability } from "@/lib/legacy-school-access";
 import { buildScolarite, type StatutFrais } from "@/lib/scolarite";
 import { isMissingStudentPhotoUrlColumn } from "@/lib/student-photo-compat";
 
@@ -23,17 +18,10 @@ import { isMissingStudentPhotoUrlColumn } from "@/lib/student-photo-compat";
 const STATUTS: StatutFrais[] = ["regle", "partiel", "impaye", "sans-frais"];
 
 export async function GET(request: NextRequest) {
-  const accessToken = requestAccessToken(request);
-  const auth = await requireAdmin(accessToken, request.cookies.get(REFRESH_COOKIE)?.value);
-  if (!auth.ok) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
-  }
+  const auth = await resolveLegacySchoolCapability(request, "student_finance_read");
+  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  // Require explicit tenant context: schoolId must come from the authenticated user's membership.
-  const schoolId = auth.user.schoolId;
-  if (!schoolId) {
-    return NextResponse.json({ error: "contexte_etablissement_requis" }, { status: 400 });
-  }
+  const { schoolId, supabase, session } = auth.access;
 
   const params = request.nextUrl.searchParams;
   const classe = params.get("classe") ?? undefined;
@@ -47,7 +35,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "annee_scolaire_invalide" }, { status: 400 });
   }
 
-  const supabase = createServerSupabase(auth.session?.access_token ?? accessToken);
   const [classesRes, elevesWithPhotoRes, fraisRes, reglementsRes] = await Promise.all([
     supabase.from("classes").select("id, nom").eq("school_id", schoolId).order("nom"),
     supabase.from("students").select("id, nom, classe_id, photo_url").eq("school_id", schoolId).order("nom"),
@@ -76,6 +63,6 @@ export async function GET(request: NextRequest) {
   );
 
   const response = NextResponse.json(result);
-  if (auth.session) setSessionCookies(response, auth.session);
+  if (session) setSessionCookies(response, session);
   return response;
 }
