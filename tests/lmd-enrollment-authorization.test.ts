@@ -55,3 +55,24 @@ test("UE creation resolves the owning program and academic year by IDs", () => {
   assert.doesNotMatch(ueRoute, /\.eq\("program_id",\s*\(await/);
   assert.doesNotMatch(ueRoute, /\.eq\("academic_year_id",\s*\(await/);
 });
+
+const structuralLmdRoutes = [
+  "academic-years",
+  "faculties",
+  "departments",
+  "programs",
+  "lmd-levels",
+  "semesters",
+  "ues",
+  "ecs",
+  "curriculum-versions",
+  "academic-rules",
+].map((name) => readFileSync("src/app/api/schools/[slug]/" + name + "/route.ts", "utf8"));
+
+test("LMD structure endpoints use academic permissions and never finance permissions", () => {
+  for (const route of structuralLmdRoutes) {
+    assert.match(route, /roleCanAccess\(access\.role,\s*"academic_read"\)/);
+    assert.match(route, /roleCanAccess\(access\.role,\s*"academic_write"\)/);
+    assert.doesNotMatch(route, /roleCanAccess\(access\.role,\s*"finance_(read|write)"\)/);
+  }
+});

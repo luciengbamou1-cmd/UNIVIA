@@ -6,14 +6,14 @@
 >
 > **Historique de migration** : le fichier `2026-11-16_depenses.sql` ne figure pas dans l'historique des migrations Production consulté. La présence de la table et de ses lignes ne prouve pas la provenance du schéma. Cette dérive reste suivie dans #157.
 >
-> **Réserve de sécurité** : l'audit ACL a relevé `TRUNCATE`, `REFERENCES`, `TRIGGER` et `MAINTAIN` accordés directement à `authenticated` sur `expenses` et les autres tables métier. RLS ne neutralise pas `TRUNCATE`. Le correctif est suivi dans #163 et n'a pas été appliqué sur Production.
+> **Réserve de sécurité** : l'audit ACL a relevé `TRUNCATE`, `REFERENCES`, `TRIGGER` et `MAINTAIN` accordés directement à `authenticated` sur `expenses` et les autres tables métier. RLS ne neutralise pas `TRUNCATE`. Le correctif est suivi dans #163 et n'a pas été appliqué sur Production. La migration RLS `20261210000000_finance_accountant_only_rls.sql` est ajoutée au dépôt pour réserver les lectures/écritures de `payments` et `expenses` à la Comptabilité ; elle doit être revue et appliquée séparément avec les garde-fous Production.
 >
-> **Limite multi-écoles** : les routes legacy restent distinctes des API tenant-scoped `/api/schools/<slug>/accounting/...`. Les nouveaux parcours d'établissement doivent utiliser les routes tenant-scoped et leurs contrôles `finance_read` / `finance_write`, pas déduire l'appartenance depuis un slug fourni par le navigateur.
+> **Limite multi-écoles et permissions** : les routes tenant-scoped `/api/schools/<slug>/accounting/...` et les anciennes routes de détail/écriture financière utilisent le membership résolu côté serveur et les capacités dédiées. `finance_read` expose seulement les indicateurs agrégés, `student_finance_read` protège la consultation des comptes individuels (Comptabilité uniquement) et `finance_write` autorise les écritures de paiements/dépenses (Comptabilité uniquement). Les anciennes routes `/api/scolarite/frais` restent dédiées à la configuration des grilles tarifaires et conservent leur garde historique ; elles ne retournent pas de compte financier étudiant.
 
 
 ## Objectif
 
-Suivre les flux financiers simples d'un établissement : les recettes viennent des règlements de frais de scolarité, les dépenses sont saisies par la direction et le solde est calculé à la lecture. Les montants sont des entiers en GNF.
+Suivre les flux financiers simples d'un établissement : les recettes viennent des règlements de frais de scolarité, les dépenses sont saisies par la Comptabilité et le solde est calculé à la lecture. Les montants sont des entiers en GNF.
 
 ## Données
 
@@ -45,7 +45,7 @@ Les recettes sont les lignes de `payments` du module Scolarité. Aucun moyen de 
 
 Ce relevé n'est ni une écriture comptable ni un service complet de paie légale, de virement ou de déclarations sociales.
 
-## Écrans envisagés (Direction)
+## Écrans de saisie (Comptabilité)
 
 - `GET /api/comptabilite?from=...&to=...` : grand livre et synthèse.
 - `POST /api/comptabilite/depense` : saisir une dépense.
