@@ -36,6 +36,12 @@ test("school navigation respects role capabilities", () => {
   const accountant = getSchoolNavigation(slug, "accountant");
   assert.deepEqual(accountant.map((item) => item.label), ["Vue générale", "Comptabilité", "Abonnement", "Notifications", "Support", "Rapports"]);
 
+  for (const role of ["director", "admin"] as const) {
+    const labels = getSchoolNavigation(slug, role).map((item) => item.label);
+    assert.ok(!labels.includes("Comptabilité"), role + " must not see individual accounting records");
+    assert.ok(labels.includes("Abonnement"), role + " keeps access to the school's SaaS subscription");
+  }
+
   const registrar = getSchoolNavigation(slug, "registrar");
   assert.ok(registrar.some((item) => item.label === "Cartes QR"));
   assert.ok(registrar.some((item) => item.label === "Élèves"));
@@ -61,8 +67,14 @@ test("every school page resolves the requested membership and enforces server-si
 
   assert.match(
     readFileSync("src/app/[slug]/accounting/page.tsx", "utf8"),
-    /roleCanAccess\(access\.role,\s*"finance_read"\)/
+    /roleCanAccess\(access\.role,\s*"student_finance_read"\)/
   );
+  for (const path of [
+    "src/app/api/schools/[slug]/accounting/route.ts",
+    "src/app/api/schools/[slug]/accounting/lookup/route.ts",
+  ]) {
+    assert.match(readFileSync(path, "utf8"), /roleCanAccess\(access\.role,\s*"student_finance_read"\)/, path + " must protect student-level financial details");
+  }
   for (const href of ["/" + slug + "/students", "/" + slug + "/classes", "/" + slug + "/qr-cards"]) {
     assert.match(readFileSync(routeFile(href), "utf8"), /academic_write/);
   }
