@@ -45,7 +45,7 @@ export function createTarV8LegacyStreamCompat(tarNamespace) {
 
 export function patchExpoCliTarImport(source) {
   const compiledDefaultImport =
-    /((?:const|let|var)\\s+)([A-Za-z_$][\\w$]*)(\\s*=\\s*)(?:\\/\\*#__PURE__\\*\\/\\s*)?_interopRequireDefault\\s*\\(\\s*require\\(\\s*(['"])tar\\4\\s*\\)\\s*\\)\\s*;?/g;
+    /((?:const|let|var)\s+)([A-Za-z_$][\w$]*)(\s*=\s*)(?:\/\*#__PURE__\*\/\s*)?_interopRequireDefault\s*\(\s*require\(\s*(['"])tar\4\s*\)\s*\)\s*;?/g;
 
   const matches = [...source.matchAll(compiledDefaultImport)];
   if (matches.length > 0) {
@@ -65,7 +65,7 @@ export function patchExpoCliTarImport(source) {
   }
 
   const alreadyPatched =
-    /(?:const|let|var)\\s+[A-Za-z_$][\\w$]*\\s*=\\s*\\{\\s*default:\\s*\\(function createTarV8LegacyStreamCompat\\(/;
+    /(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*\{\s*default:\s*\(function createTarV8LegacyStreamCompat\(/;
   if (alreadyPatched.test(source)) {
     return { source, changed: false, replacements: 0, bindings: [] };
   }
@@ -77,7 +77,7 @@ export function patchExpoCliTarImport(source) {
 
 async function main() {
   if (process.env.npm_config_package_lock_only === 'true') {
-    process.stdout.write('[expo-cli-tar-patch] Skipped during package-lock-only resolution.\\n');
+    process.stdout.write('[expo-cli-tar-patch] Skipped during package-lock-only resolution.\n');
     return;
   }
 
@@ -107,17 +107,17 @@ async function main() {
       result.replacements +
       ' import(s): ' +
       result.bindings.join(', ') +
-      ').\\n'
+      ').\n'
     );
   } else {
-    process.stdout.write('[expo-cli-tar-patch] @expo/cli tar compatibility verified.\\n');
+    process.stdout.write('[expo-cli-tar-patch] @expo/cli tar compatibility verified.\n');
   }
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   main().catch((error) => {
-    process.stderr.write('[expo-cli-tar-patch] ' + error.message + '\\n');
+    process.stderr.write('[expo-cli-tar-patch] ' + error.message + '\n');
     process.exitCode = 1;
   });
 }
