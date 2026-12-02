@@ -45,7 +45,7 @@ test("finance RLS migration replaces all four existing permissive policies in on
     "operational access expenses",
     "school scoped access expenses",
   ]) {
-    assert.match(migration, new RegExp("drop policy if exists \\"" + legacyPolicy + "\\\""), legacyPolicy);
+    assert.ok(migration.includes(`drop policy if exists "${legacyPolicy}"`), legacyPolicy);
   }
   assert.match(migration.trimEnd(), /commit;$/);
 });
