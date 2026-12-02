@@ -71,15 +71,15 @@ test('bridges Expo SDK 51 stream extraction to node-tar v8 and waits for extract
 test('propagates extraction failures through the Writable pipeline', async () => {
   const compatibleTar = createTarV8LegacyStreamCompat({
     extract: async ({ input }) => {
-      for await (const _chunk of input) {
-        // Consume the stream before surfacing the fixture error.
+      for await (const chunk of input) {
+        assert.ok(chunk);
       }
       throw new Error('fixture extraction failure');
     },
   });
 
   await assert.rejects(
-    pipeline(Readable.from([Buffer.from('fixture')]), compatibleTar.extract({}, [])),
+    pipeline(Readable.from(['fixture']), compatibleTar.extract({}, [])),
     /fixture extraction failure/
   );
 });
