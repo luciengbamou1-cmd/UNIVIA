@@ -774,8 +774,27 @@ to service_role;
 revoke insert, update, delete on public.student_result_changes from authenticated;
 
 drop policy if exists "school academic catalog read" on public.academic_cycles;
-create policy "school academic catalog read" on public.academic_cycles
-for all to authenticated using (
+drop policy if exists "school academic catalog read" on public.academic_cycles;
+drop policy if exists "school academic catalog read select" on public.academic_cycles;
+drop policy if exists "school academic catalog read insert" on public.academic_cycles;
+drop policy if exists "school academic catalog read update" on public.academic_cycles;
+
+create policy "school academic catalog read select" on public.academic_cycles
+for select to authenticated using (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar','accountant','teacher'))
+);
+
+create policy "school academic catalog read insert" on public.academic_cycles
+for insert to authenticated with check (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar'))
+);
+
+create policy "school academic catalog read update" on public.academic_cycles
+for update to authenticated using (
   (select private.is_platform_admin())
   or (school_id = (select private.current_school_id())
       and (select private.current_school_role()) in ('director','admin','registrar','accountant','teacher'))
@@ -786,8 +805,27 @@ for all to authenticated using (
 );
 
 drop policy if exists "school academic levels read" on public.academic_levels;
-create policy "school academic levels read" on public.academic_levels
-for all to authenticated using (
+drop policy if exists "school academic levels read" on public.academic_levels;
+drop policy if exists "school academic levels read select" on public.academic_levels;
+drop policy if exists "school academic levels read insert" on public.academic_levels;
+drop policy if exists "school academic levels read update" on public.academic_levels;
+
+create policy "school academic levels read select" on public.academic_levels
+for select to authenticated using (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar','accountant','teacher'))
+);
+
+create policy "school academic levels read insert" on public.academic_levels
+for insert to authenticated with check (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar'))
+);
+
+create policy "school academic levels read update" on public.academic_levels
+for update to authenticated using (
   (select private.is_platform_admin())
   or (school_id = (select private.current_school_id())
       and (select private.current_school_role()) in ('director','admin','registrar','accountant','teacher'))
@@ -798,8 +836,27 @@ for all to authenticated using (
 );
 
 drop policy if exists "school academic periods read" on public.academic_periods;
-create policy "school academic periods read" on public.academic_periods
-for all to authenticated using (
+drop policy if exists "school academic periods read" on public.academic_periods;
+drop policy if exists "school academic periods read select" on public.academic_periods;
+drop policy if exists "school academic periods read insert" on public.academic_periods;
+drop policy if exists "school academic periods read update" on public.academic_periods;
+
+create policy "school academic periods read select" on public.academic_periods
+for select to authenticated using (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar','accountant','teacher'))
+);
+
+create policy "school academic periods read insert" on public.academic_periods
+for insert to authenticated with check (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar'))
+);
+
+create policy "school academic periods read update" on public.academic_periods
+for update to authenticated using (
   (select private.is_platform_admin())
   or (school_id = (select private.current_school_id())
       and (select private.current_school_role()) in ('director','admin','registrar','accountant','teacher'))
@@ -810,8 +867,27 @@ for all to authenticated using (
 );
 
 drop policy if exists "school student groups read" on public.student_groups;
-create policy "school student groups read" on public.student_groups
-for all to authenticated using (
+drop policy if exists "school student groups read" on public.student_groups;
+drop policy if exists "school student groups read select" on public.student_groups;
+drop policy if exists "school student groups read insert" on public.student_groups;
+drop policy if exists "school student groups read update" on public.student_groups;
+
+create policy "school student groups read select" on public.student_groups
+for select to authenticated using (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar','accountant','teacher'))
+);
+
+create policy "school student groups read insert" on public.student_groups
+for insert to authenticated with check (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar'))
+);
+
+create policy "school student groups read update" on public.student_groups
+for update to authenticated using (
   (select private.is_platform_admin())
   or (school_id = (select private.current_school_id())
       and (select private.current_school_role()) in ('director','admin','registrar','accountant','teacher'))
@@ -822,8 +898,27 @@ for all to authenticated using (
 );
 
 drop policy if exists "school student group memberships read" on public.student_group_memberships;
-create policy "school student group memberships read" on public.student_group_memberships
-for all to authenticated using (
+drop policy if exists "school student group memberships read" on public.student_group_memberships;
+drop policy if exists "school student group memberships read select" on public.student_group_memberships;
+drop policy if exists "school student group memberships read insert" on public.student_group_memberships;
+drop policy if exists "school student group memberships read update" on public.student_group_memberships;
+
+create policy "school student group memberships read select" on public.student_group_memberships
+for select to authenticated using (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar','teacher'))
+);
+
+create policy "school student group memberships read insert" on public.student_group_memberships
+for insert to authenticated with check (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar'))
+);
+
+create policy "school student group memberships read update" on public.student_group_memberships
+for update to authenticated using (
   (select private.is_platform_admin())
   or (school_id = (select private.current_school_id())
       and (select private.current_school_role()) in ('director','admin','registrar','teacher'))
@@ -834,8 +929,29 @@ for all to authenticated using (
 );
 
 drop policy if exists "school teaching assignments read" on public.teaching_assignments;
-create policy "school teaching assignments read" on public.teaching_assignments
-for all to authenticated using (
+drop policy if exists "school teaching assignments read" on public.teaching_assignments;
+drop policy if exists "school teaching assignments read select" on public.teaching_assignments;
+drop policy if exists "school teaching assignments read insert" on public.teaching_assignments;
+drop policy if exists "school teaching assignments read update" on public.teaching_assignments;
+
+create policy "school teaching assignments read select" on public.teaching_assignments
+for select to authenticated using (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and ((select private.current_school_role()) in ('director','admin','registrar','accountant')
+        or ((select private.current_school_role()) = 'teacher'
+            and teacher_id = (select private.current_teacher_id()))))
+);
+
+create policy "school teaching assignments read insert" on public.teaching_assignments
+for insert to authenticated with check (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar'))
+);
+
+create policy "school teaching assignments read update" on public.teaching_assignments
+for update to authenticated using (
   (select private.is_platform_admin())
   or (school_id = (select private.current_school_id())
       and ((select private.current_school_role()) in ('director','admin','registrar','accountant')
@@ -848,8 +964,27 @@ for all to authenticated using (
 );
 
 drop policy if exists "school academic paths read" on public.student_academic_paths;
-create policy "school academic paths read" on public.student_academic_paths
-for all to authenticated using (
+drop policy if exists "school academic paths read" on public.student_academic_paths;
+drop policy if exists "school academic paths read select" on public.student_academic_paths;
+drop policy if exists "school academic paths read insert" on public.student_academic_paths;
+drop policy if exists "school academic paths read update" on public.student_academic_paths;
+
+create policy "school academic paths read select" on public.student_academic_paths
+for select to authenticated using (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar','teacher'))
+);
+
+create policy "school academic paths read insert" on public.student_academic_paths
+for insert to authenticated with check (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar'))
+);
+
+create policy "school academic paths read update" on public.student_academic_paths
+for update to authenticated using (
   (select private.is_platform_admin())
   or (school_id = (select private.current_school_id())
       and (select private.current_school_role()) in ('director','admin','registrar','teacher'))
@@ -860,8 +995,27 @@ for all to authenticated using (
 );
 
 drop policy if exists "school progressions read" on public.student_progressions;
-create policy "school progressions read" on public.student_progressions
-for all to authenticated using (
+drop policy if exists "school progressions read" on public.student_progressions;
+drop policy if exists "school progressions read select" on public.student_progressions;
+drop policy if exists "school progressions read insert" on public.student_progressions;
+drop policy if exists "school progressions read update" on public.student_progressions;
+
+create policy "school progressions read select" on public.student_progressions
+for select to authenticated using (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar','teacher'))
+);
+
+create policy "school progressions read insert" on public.student_progressions
+for insert to authenticated with check (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar'))
+);
+
+create policy "school progressions read update" on public.student_progressions
+for update to authenticated using (
   (select private.is_platform_admin())
   or (school_id = (select private.current_school_id())
       and (select private.current_school_role()) in ('director','admin','registrar','teacher'))
@@ -872,8 +1026,27 @@ for all to authenticated using (
 );
 
 drop policy if exists "school assessment components read" on public.assessment_components;
-create policy "school assessment components read" on public.assessment_components
-for all to authenticated using (
+drop policy if exists "school assessment components read" on public.assessment_components;
+drop policy if exists "school assessment components read select" on public.assessment_components;
+drop policy if exists "school assessment components read insert" on public.assessment_components;
+drop policy if exists "school assessment components read update" on public.assessment_components;
+
+create policy "school assessment components read select" on public.assessment_components
+for select to authenticated using (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar','teacher'))
+);
+
+create policy "school assessment components read insert" on public.assessment_components
+for insert to authenticated with check (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar'))
+);
+
+create policy "school assessment components read update" on public.assessment_components
+for update to authenticated using (
   (select private.is_platform_admin())
   or (school_id = (select private.current_school_id())
       and (select private.current_school_role()) in ('director','admin','registrar','teacher'))
@@ -884,8 +1057,27 @@ for all to authenticated using (
 );
 
 drop policy if exists "school assessment grades read" on public.student_assessment_grades;
-create policy "school assessment grades read" on public.student_assessment_grades
-for all to authenticated using (
+drop policy if exists "school assessment grades read" on public.student_assessment_grades;
+drop policy if exists "school assessment grades read select" on public.student_assessment_grades;
+drop policy if exists "school assessment grades read insert" on public.student_assessment_grades;
+drop policy if exists "school assessment grades read update" on public.student_assessment_grades;
+
+create policy "school assessment grades read select" on public.student_assessment_grades
+for select to authenticated using (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar','teacher'))
+);
+
+create policy "school assessment grades read insert" on public.student_assessment_grades
+for insert to authenticated with check (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar','teacher'))
+);
+
+create policy "school assessment grades read update" on public.student_assessment_grades
+for update to authenticated using (
   (select private.is_platform_admin())
   or (school_id = (select private.current_school_id())
       and (select private.current_school_role()) in ('director','admin','registrar','teacher'))
@@ -896,8 +1088,28 @@ for all to authenticated using (
 );
 
 drop policy if exists "school student results read" on public.student_results;
-create policy "school student results read" on public.student_results
-for all to authenticated using (
+drop policy if exists "school student results read" on public.student_results;
+drop policy if exists "school student results read select" on public.student_results;
+drop policy if exists "school student results read insert" on public.student_results;
+drop policy if exists "school student results read update" on public.student_results;
+
+create policy "school student results read select" on public.student_results
+for select to authenticated using (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and ((select private.current_school_role()) in ('director','admin','registrar','teacher')
+        or ((select private.current_school_role()) = 'accountant' and status = 'published')))
+);
+
+create policy "school student results read insert" on public.student_results
+for insert to authenticated with check (
+  (select private.is_platform_admin())
+  or (school_id = (select private.current_school_id())
+      and (select private.current_school_role()) in ('director','admin','registrar'))
+);
+
+create policy "school student results read update" on public.student_results
+for update to authenticated using (
   (select private.is_platform_admin())
   or (school_id = (select private.current_school_id())
       and ((select private.current_school_role()) in ('director','admin','registrar','teacher')
