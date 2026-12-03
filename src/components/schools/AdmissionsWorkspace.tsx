@@ -1,17 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { getAdmissionTransitions, type AdmissionStatus } from "@/lib/admissions-workflow";
 import styles from "@/components/dashboard/Management.module.css";
 
-type Status =
-  | "draft"
-  | "submitted"
-  | "under_review"
-  | "additional_docs_requested"
-  | "accepted"
-  | "rejected"
-  | "withdrawn"
-  | "cancelled";
+type Status = AdmissionStatus;
 
 type ApplicationListItem = {
   id: string;
@@ -78,17 +71,6 @@ const STATUS_LABEL: Record<Status, string> = {
   withdrawn: "Retirée",
   cancelled: "Annulée",
 };
-const TRANSITIONS: Record<Status, Status[]> = {
-  draft: ["submitted", "withdrawn"],
-  submitted: ["under_review", "additional_docs_requested", "withdrawn"],
-  under_review: ["additional_docs_requested", "accepted", "rejected"],
-  additional_docs_requested: ["submitted", "under_review", "accepted", "rejected", "withdrawn"],
-  accepted: [],
-  rejected: ["withdrawn"],
-  withdrawn: [],
-  cancelled: [],
-};
-
 async function readJson<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -96,6 +78,7 @@ async function readJson<T>(response: Response): Promise<T> {
     const labels: Record<string, string> = {
       session_requise: "Votre session a expiré. Reconnectez-vous.",
       permission_admissions_requise: "Vous n'avez pas accès aux admissions.",
+      decision_direction_requise: "Seule la direction peut accepter ou refuser une candidature.",
       candidature_introuvable: "Cette candidature n'existe plus.",
       transition_invalide: "Cette transition de statut n'est pas autorisée.",
       mise_a_jour_impossible: "La mise à jour n'a pas pu être enregistrée.",
@@ -131,7 +114,7 @@ function displayValue(value: unknown): string {
   return "Valeur structurée";
 }
 
-export default function AdmissionsWorkspace({ slug }: { slug: string }) {
+export default function AdmissionsWorkspace({ slug, canDecide }: { slug: string; canDecide: boolean }) {
   const base = `/api/schools/${encodeURIComponent(slug)}/admissions/applications`;
   const [applications, setApplications] = useState<ApplicationListItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -205,6 +188,10 @@ export default function AdmissionsWorkspace({ slug }: { slug: string }) {
 
   async function updateStatus(status: Status) {
     if (!detail || busy) return;
+    if (!canDecide && (status === "accepted" || status === "rejected")) {
+      setError("Seule la direction peut accepter ou refuser une candidature.");
+      return;
+    }
     setBusy(true);
     setError("");
     setNotice("");
@@ -388,12 +375,12 @@ export default function AdmissionsWorkspace({ slug }: { slug: string }) {
               <span className={statusClass(detail.status)}>{STATUS_LABEL[detail.status]}</span>
             </div>
             <div className={styles.actions}>
-              {TRANSITIONS[detail.status].map((status) => (
+              {getAdmissionTransitions(detail.status, canDecide).map((status) => (
                 <button key={status} type="button" className={status === "accepted" ? styles.button : styles.buttonSecondary} onClick={() => void updateStatus(status)} disabled={busy}>
                   {STATUS_LABEL[status]}
                 </button>
               ))}
-              {!TRANSITIONS[detail.status].length ? <span className={styles.hint}>Aucune transition disponible pour ce statut.</span> : null}
+              {!getAdmissionTransitions(detail.status, canDecide).length ? <span className={styles.hint}>Aucune transition disponible pour ce statut.</span> : null}
             </div>
             <form onSubmit={saveNotes} className={styles.manager}>
               <label className={styles.field}>Note administrative

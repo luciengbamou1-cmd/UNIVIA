@@ -25,7 +25,7 @@ export default async function SchoolAdmissionsPage({ params }: { params: Promise
   }
 
   const { access } = result;
-  if (!roleCanAccess(access.role, "academic_write")) redirect(`/${slug}/dashboard`);
+  if (!roleCanAccess(access.role, "admissions_read")) redirect(`/${slug}/dashboard`);
 
   return (
     <SchoolShell
@@ -39,14 +39,14 @@ export default async function SchoolAdmissionsPage({ params }: { params: Promise
           <div className={styles.pageIntro}>
             <p className={styles.eyebrow}>ADMISSIONS ET CANDIDATURES</p>
             <h1 className={styles.title}>Admissions</h1>
-            <p className={styles.lead}>Examinez les dossiers, vérifiez les pièces et consignez les décisions d&apos;admission.</p>
+            <p className={styles.lead}>Examinez les dossiers et préparez les décisions ; l&apos;acceptation et le refus sont réservés à la direction.</p>
           </div>
           <span className={styles.context}>{access.school.name}</span>
         </header>
         {access.school.is_demo ? (
           <div className={styles.demoNotice}>Environnement de démonstration : les candidatures affichées sont des données de test.</div>
         ) : null}
-        <AdmissionsWorkspace slug={slug} />
+        <AdmissionsWorkspace slug={slug} canDecide={access.role === "director"} />
       </div>
     </SchoolShell>
   );

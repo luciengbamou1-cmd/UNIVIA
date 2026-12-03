@@ -412,9 +412,12 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261201000000_lmd_foundation.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203000001_admissions_system.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203120000_admissions_role_separation.sql
 
       - name: Assert schema, tenant constraints and partial uniqueness
-        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/foundational_migrations_assertions.sql
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/foundational_migrations_assertions.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/admissions_role_separation_assertions.sql
 
   # E2E Tests - syntax validation and Playwright configuration check
   postgres-academic-rules:

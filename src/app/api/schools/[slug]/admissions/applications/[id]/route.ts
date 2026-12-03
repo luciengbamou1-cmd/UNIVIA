@@ -1,24 +1,22 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { REFRESH_COOKIE, requestAccessToken, setSessionCookies } from "@/lib/auth";
 import { resolveSchoolAccess } from "@/lib/school-access";
+import { canDecideAdmission, canTransitionAdmission, isAdmissionStatus } from "@/lib/admissions-workflow";
+import { roleCanAccess, type SchoolCapability } from "@/lib/school-permissions";
 import { applyRateLimit } from "@/lib/rate-limit";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type Context = { params: Promise<{ slug: string; id: string }> };
 
-function canManageAdmission(actorRole: string): boolean {
-  return ["dev", "director", "admin", "registrar"].includes(actorRole);
-}
-
-async function authorize(request: NextRequest, slug: string) {
+async function authorize(request: NextRequest, slug: string, capability: SchoolCapability) {
   const access = await resolveSchoolAccess(
     requestAccessToken(request),
     slug,
     request.cookies.get(REFRESH_COOKIE)?.value
   );
   if (!access.ok) return { response: NextResponse.json({ error: access.error }, { status: access.status }) };
-  if (!canManageAdmission(access.access.role)) {
+  if (!roleCanAccess(access.access.role, capability)) {
     return { response: NextResponse.json({ error: "permission_admissions_requise" }, { status: 403 }) };
   }
   return { access: access.access };
@@ -56,7 +54,7 @@ export async function GET(request: NextRequest, context: Context) {
   const { slug, id } = await context.params;
   if (!UUID.test(id)) return NextResponse.json({ error: "identifiant_invalide" }, { status: 400 });
 
-  const guard = await authorize(request, slug);
+  const guard = await authorize(request, slug, "admissions_read");
   if ("response" in guard) return guard.response;
 
   const rl = applyRateLimit(request, { max: 60, windowMs: 60_000, keyPrefix: "tenant:admissions:application:read" });
@@ -116,7 +114,7 @@ export async function PATCH(request: NextRequest, context: Context) {
   const { slug, id } = await context.params;
   if (!UUID.test(id)) return NextResponse.json({ error: "identifiant_invalide" }, { status: 400 });
 
-  const guard = await authorize(request, slug);
+  const guard = await authorize(request, slug, "admissions_write");
   if ("response" in guard) return guard.response;
 
   const rl = applyRateLimit(request, { max: 20, windowMs: 60_000, keyPrefix: "tenant:admissions:application:update" });
@@ -132,6 +130,10 @@ export async function PATCH(request: NextRequest, context: Context) {
   const body = payload as Record<string, unknown>;
   const status = typeof body.status === "string" ? body.status : undefined;
   const adminNotes = body.admin_notes === undefined || body.admin_notes === "" ? null : typeof body.admin_notes === "string" ? body.admin_notes.trim() : null;
+
+  if ((status === "accepted" || status === "rejected") && !canDecideAdmission(guard.access.role)) {
+    return NextResponse.json({ error: "decision_direction_requise" }, { status: 403 });
+  }
 
   if (status === undefined && adminNotes === null) {
     return NextResponse.json({ error: "aucune_modification" }, { status: 400 });
@@ -150,19 +152,12 @@ export async function PATCH(request: NextRequest, context: Context) {
 
   // Valider les transitions de statut
   const currentStatus = (application as Record<string, unknown>).status as string;
-  const validTransitions: Record<string, string[]> = {
-    draft: ["submitted", "withdrawn"],
-    submitted: ["under_review", "additional_docs_requested", "withdrawn"],
-    under_review: ["additional_docs_requested", "accepted", "rejected"],
-    additional_docs_requested: ["submitted", "under_review", "accepted", "rejected", "withdrawn"],
-    accepted: [],
-    rejected: ["withdrawn"],
-    withdrawn: [],
-    cancelled: [],
-  };
-
   if (status !== undefined) {
-    if (!validTransitions[currentStatus]?.includes(status)) {
+    if (
+      !isAdmissionStatus(currentStatus)
+      || !isAdmissionStatus(status)
+      || !canTransitionAdmission(currentStatus, status, canDecideAdmission(guard.access.role))
+    ) {
       return NextResponse.json({ error: "transition_invalide" }, { status: 400 });
     }
 

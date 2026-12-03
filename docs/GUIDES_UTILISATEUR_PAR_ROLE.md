@@ -16,6 +16,7 @@ Ce guide décrit les rôles d'autorisation et les parcours dont l'existence est 
 | Responsable Scolarité (registrar) | Membership actif d'un établissement | Opérations académiques autorisées par \`academic_write\` |
 | Comptable | Membership actif d'un établissement | Consultation/saisie financière selon \`finance_read\` / \`finance_write\` et disponibilité du module |
 | Enseignant | Membership actif d'un établissement | Espace et opérations d'enseignement autorisés ; les capacités fines restent à préciser |
+| Admissions | Membership actif d'un établissement | Instruction des candidatures et consultation de leurs pièces ; pas d'accès académique/financier général ; décision finale réservée au Directeur |
 | Agent de pointage | Compte d'établissement autorisé | Scanner PWA/mobile, selon membership, rôle et contexte d'établissement |
 
 Un compte scolaire appartient à un seul établissement. L'établissement est résolu côté serveur depuis le membership actif ; l'utilisateur ne doit pas choisir ou substituer librement un \`school_id\`.
