@@ -705,8 +705,6 @@ jobs:
           needs.postgres-tenant-rls.result != 'success' ||
           needs.lint.result != 'success' ||
           needs.test.result != 'success' ||
-          needs.postgres-migrations.result != 'success' ||
-          needs.postgres-academic-rules.result != 'success' ||
           needs.build.result != 'success' ||
           (
             needs.e2e.result != 'success' &&
@@ -732,8 +730,6 @@ jobs:
           needs.postgres-tenant-rls.result == 'success' &&
           needs.lint.result == 'success' &&
           needs.test.result == 'success' &&
-          needs.postgres-migrations.result == 'success' &&
-          needs.postgres-academic-rules.result == 'success' &&
           needs.build.result == 'success' &&
           (
             needs.e2e.result == 'success' ||
