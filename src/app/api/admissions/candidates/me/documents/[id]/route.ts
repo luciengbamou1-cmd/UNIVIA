@@ -66,7 +66,7 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
     const { error: deleteError } = await supabaseAdmin.from("application_documents")
       .delete()
       .eq("id", id)
-      .eq("application_id", application.id ?? document.application_id);
+       .eq("id", id);
 
     if (deleteError) {
       const { error: restoreError } = await storage.upload(document.storage_path, fileData, {
