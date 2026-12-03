@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
  */
 export async function PATCH(request: NextRequest) {
   const auth = await resolveCandidateSession(request);
-  if (!auth.ok) return __UNAUTHENTICATED__;
+  if (!auth.ok) return NextResponse.json({ error: "session_invalide" }, { status: 401 });
   const { user, accessToken } = auth;
 
   const rl = applyRateLimit(request, { max: 20, windowMs: 60_000, keyPrefix: "candidate:notifications:read" });
