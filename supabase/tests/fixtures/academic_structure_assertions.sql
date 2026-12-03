@@ -47,7 +47,7 @@ begin
   ) values (
     '10000000-0000-0000-0000-000000000001',
     '55000000-0000-0000-0000-000000000001',
-    null, 'BTS Informatique', 'BTS-INFO', 'BTS', 'bts', '{"stages":true}'::jsonb, 4, null
+    null, 'BTS Informatique', 'BTSINFO', 'BTS', 'bts', '{"stages":true}'::jsonb, 4, null
   ) returning * into v_custom;
 
   if v_custom.structure_model <> 'bts' or v_custom.lmd_level_id is not null
@@ -70,7 +70,7 @@ begin
     ) values (
       '10000000-0000-0000-0000-000000000001',
       '55000000-0000-0000-0000-000000000001',
-      'Sans modèle', 'NO-MODEL', 'Certificat', '{}'::jsonb
+      'Sans modèle', 'NOMODEL', 'Certificat', '{}'::jsonb
     );
     raise exception 'program_without_structure_model_unexpectedly_succeeded';
   exception when not_null_violation then null;
