@@ -1,3 +1,7 @@
+> **ARCHIVE HISTORIQUE — NON FAISANT FOI POUR L'ÉTAT ACTUEL.** Ce compte rendu décrit une session antérieure et contient des affirmations de complétude qui ne sont pas confirmées par l'audit du 2026-12-02/03. Ne pas en déduire que P0, l'authentification candidat ou la préparation Production sont terminés. L'état vérifié le plus récent figure dans `implementation-inventory.md` (section « Dernier état vérifié ») et `docs/MIGRATION_RECONCILIATION_PLAN.md` (section 0 et supplément Production). Les migrations mentionnées comme préautorisées dans cette archive ne sont **pas** une autorisation actuelle de mutation Production ; les règles de `AGENTS.md` restent applicables. La PR #335 et la CI en cours sont à consulter pour l'état du correctif de régression.
+
+---
+
 # UNIVIA Session Complete — 2026-12-02
 
 ## Goal Execution Complete
