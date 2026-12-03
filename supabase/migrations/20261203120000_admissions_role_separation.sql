@@ -6,7 +6,7 @@ alter table public.school_memberships
 alter table public.school_memberships
   add constraint school_memberships_role_check
   check (role in ('director', 'admin', 'accountant', 'registrar', 'teacher', 'admissions'));
-
+\n-- The base admissions audit constraint predates the dedicated Admissions role.\n-- Extend it additively so events keep the real actor role instead of failing.\nalter table public.application_events\n  drop constraint if exists application_events_actor_role_check;\nalter table public.application_events\n  add constraint application_events_actor_role_check\n  check (actor_role in ('candidate', 'admin', 'registrar', 'director', 'dev', 'admissions'));\n
 drop policy if exists "school staff manage admission programs" on public.admission_programs;
 drop policy if exists "school staff read admission programs" on public.admission_programs;
 drop policy if exists "school admins manage admission programs" on public.admission_programs;
