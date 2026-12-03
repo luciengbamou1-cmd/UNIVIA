@@ -1,7 +1,39 @@
 # UNIVIA — Implementation Inventory
 
-**Snapshot:** Main branch — 2026-12-02  
+**Snapshot initial:** Main branch — 2026-12-02 (premier état d'inventaire, conservé ci-dessous à titre historique)  
 **Purpose:** Track every feature's implementation status per the mandate's status framework.
+
+ 
+
+## Dernier état vérifié — 2026-12-02 (audit Production en lecture seule)
+
+Cette section supersède les statuts historiques plus bas lorsque les deux divergent. Les statuts de cette section décrivent explicitement le niveau de preuve disponible ; une CI synthétique verte ne prouve pas qu'une migration est déployée sur Supabase Production.
+
+| Lot | État vérifié | Statut |
+|---|---|---|
+| P0 — Réconciliation migrations | 35 fichiers locaux suivis (30 migrations horodatées + 5 héritées) ; Supabase Production ne répertorie que 8 versions appliquées. 22 migrations locales horodatées ne figurent pas dans l'historique distant. | `BLOCKED_EXTERNAL` |
+| P0 — Régression CI du HEAD main | Le commit `f308f04` a fait échouer la CI. PR #335 restaure la migration notifications, supprime les routes dupliquées et répare les routes candidat ; issue #334. | `IMPLEMENTED_UNVERIFIED` jusqu'à CI verte |
+| P1 — Isolation tenant Production | Les policies RLS Production contiennent encore `private.is_platform_admin()` comme branche alternative au contrôle tenant. CI non-bypass est seulement synthétique. Issue #309. | `BLOCKED_EXTERNAL` |
+| P1 — Confidentialité financière Production | Les policies Production de `payments` et `expenses` permettent encore `director`, `admin` et `accountant`. Les détails doivent être comptable-only. Issue #304. | `BLOCKED_EXTERNAL` |
+| P1 — ACL PostgreSQL Production | `authenticated` a encore `TRUNCATE`, `REFERENCES` et `TRIGGER` sur plusieurs tables métier. Issue #308. | `BLOCKED_EXTERNAL` |
+| P1 — Auth | Supabase signale la protection contre les mots de passe compromis désactivée. Issue #315. | `BLOCKED_EXTERNAL` |
+| P1 — Matricule / QR | PR #330 fusionnée et tests PostgreSQL CI présents ; `students.matricule` absent de Production, anciens dossiers sans backfill, journalisation des scans invalides à compléter. Issue #305. | `PARTIALLY_IMPLEMENTED` |
+| P2 — Modèle académique | PR #331 et #333 fusionnées ; migrations fondatrices passées en CI PostgreSQL 17. Structures génériques non-LMD et validation institutionnelle restent incomplètes ; migrations absentes de Production. Issue #306. | `PARTIALLY_IMPLEMENTED` |
+| P3 — Finance | Tests RLS comptable-only verts sur fixtures PostgreSQL ; la configuration Production actuelle contredit la règle. Crédits, échéanciers, bourses et workflows restent à compléter. | `PARTIALLY_IMPLEMENTED` |
+| P4 — Admissions | PR #332 fusionnée mais parcours candidat encore partiel. PR #335 reprend l'authentification et les API owner avec session JWT centralisée ; CI en cours. Bucket `admission-documents` absent de Production, SMTP/pages de récupération à vérifier. Issues #317, #318, #319, #320. | `PARTIALLY_IMPLEMENTED` |
+| P5 — Entitlements SaaS | Modèles/migrations dans Git ; migration non réconciliée sur Production, contrôles de suspension, grâce et renouvellement à prouver. | `BLOCKED_EXTERNAL` / partiel |
+| P6 — Portails | Des dashboards et API existent ; cela ne prouve pas la complétude des parcours ou de leurs droits. Vérification E2E multi-rôles encore requise. | `PARTIALLY_IMPLEMENTED` |
+| P7 — Documents / notifications | RPC de notifications durcies (PR #329) et tests CI ; migration fondatrice non présente sur Production. Le bucket privé des admissions et la génération documentaire restent à réaliser. | `PARTIALLY_IMPLEMENTED` |
+| P8 — Infrastructure | Déploiement Vercel Production `READY` sur le commit antérieur `c0acf564`. Infrastructure privée décrite, mais provisionnement, sauvegarde restaurable, observabilité et capacité multi-écoles non démontrés en Production. | `PARTIALLY_IMPLEMENTED` |
+| P9 — Qualité globale | Sur PR #335, 9 jobs PostgreSQL, build, TypeScript et lint verts au premier passage ; 3 tests unitaires candidats échouaient. Correctif ajouté sur la branche ; run #47024544520 en cours à cet instant. Aucun test local (clone bloqué par DNS). | `IMPLEMENTED_UNVERIFIED` |
+
+### Éléments de déploiement vérifiés
+
+- Supabase Production `univia` : PostgreSQL 17, statut `ACTIVE_HEALTHY`, 8 migrations enregistrées.
+- Vercel : déploiement Production `READY` sur `c0acf564c09fb58b2117096e5b98c811489f1f2c`; le HEAD `f308f04` n'est pas le déploiement qui porte les alias Production.
+- Aucune mutation de Supabase Production et aucun déploiement déclenché pendant cette mission.
+- Le statut global reste **NO-GO Production** jusqu'à clôture des blocages P0 et vérification des parcours critiques.
+
 
 ## Status Framework
 
