@@ -107,7 +107,7 @@ const applications = (data ?? []).map(mapCandidateApp);
  */
 export async function POST(request: NextRequest) {
   const auth = await resolveCandidateSession(request);
-  if (!auth.ok) return __UNAUTHENTICATED__;
+  if (!auth.ok) return NextResponse.json({ error: "session_invalide" }, { status: 401 });
   const { user, accessToken } = auth;
 
   const rl = applyRateLimit(request, { max: 10, windowMs: 60_000, keyPrefix: "candidate:applications:create" });
