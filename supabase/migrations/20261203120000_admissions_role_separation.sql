@@ -203,14 +203,16 @@ begin
   end if;
 
   if new.status is distinct from old.status then
-    if not case old.status
-      when 'draft' then new.status in ('submitted', 'withdrawn')
-      when 'submitted' then new.status in ('under_review', 'additional_docs_requested', 'withdrawn')
-      when 'under_review' then new.status in ('additional_docs_requested', 'accepted', 'rejected')
-      when 'additional_docs_requested' then new.status in ('submitted', 'under_review', 'accepted', 'rejected', 'withdrawn')
-      when 'rejected' then new.status = 'withdrawn'
-      else false
-    end then
+    if not (
+      case old.status
+        when 'draft' then new.status in ('submitted', 'withdrawn')
+        when 'submitted' then new.status in ('under_review', 'additional_docs_requested', 'withdrawn')
+        when 'under_review' then new.status in ('additional_docs_requested', 'accepted', 'rejected')
+        when 'additional_docs_requested' then new.status in ('submitted', 'under_review', 'accepted', 'rejected', 'withdrawn')
+        when 'rejected' then new.status = 'withdrawn'
+        else false
+      end
+    ) then
       raise exception using errcode = '42501', message = 'transition_admissions_invalide';
     end if;
 
