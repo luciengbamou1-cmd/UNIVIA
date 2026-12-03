@@ -685,16 +685,68 @@ jobs:
           psql -h localhost -U postgres -d univia_finance_rls_test -v ON_ERROR_STOP=1 \
             -f supabase/tests/fixtures/finance_rls_assertions.sql
 
+  postgres-academic-structure:
+    name: PostgreSQL generic academic structure and student lifecycle
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: univia_academic_structure_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d univia_academic_structure_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: univia_academic_structure_test
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Prepare synthetic tenants and legacy students
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/academic_structure_setup.sql
+
+      - name: Apply foundational, rules, and identifier migrations
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261201000000_lmd_foundation.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202130000_academic_rules_program_scope.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202120000_student_matricule_qr_lifecycle.sql
+
+      - name: Seed legacy LMD program
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/academic_structure_seed.sql
+
+      - name: Apply generic academic and QR lifecycle migrations
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000000_academic_structure_generic.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000100_student_qr_scan_audit.sql
+
+      - name: Verify generic models, backfill, results, QR and tenant isolation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/academic_structure_assertions.sql
+
 # Aggregate status
   status:
     name: CI Status
     runs-on: ubuntu-latest
-    needs: [typecheck, lint, test, build, e2e, postgres-acl, postgres-migrations, postgres-academic-rules, postgres-tenant-rls, postgres-audit, postgres-student-identifiers, postgres-notifications, postgres-finance-rls]
+    needs: [typecheck, lint, test, build, e2e, postgres-acl, postgres-migrations, postgres-academic-rules, postgres-tenant-rls, postgres-audit, postgres-student-identifiers, postgres-notifications, postgres-finance-rls, postgres-academic-structure]
     if: always()
     steps:
       - name: Check all jobs passed
         if: |
           needs.typecheck.result != 'success' ||
+          needs.postgres-academic-structure.result != 'success' ||
           needs.postgres-finance-rls.result != 'success' ||
           needs.postgres-notifications.result != 'success' ||
           needs.postgres-student-identifiers.result != 'success' ||
@@ -720,6 +772,7 @@ jobs:
       - name: All checks passed
         if: |
           needs.typecheck.result == 'success' &&
+          needs.postgres-academic-structure.result == 'success' &&
           needs.postgres-finance-rls.result == 'success' &&
           needs.postgres-notifications.result == 'success' &&
           needs.postgres-student-identifiers.result == 'success' &&
