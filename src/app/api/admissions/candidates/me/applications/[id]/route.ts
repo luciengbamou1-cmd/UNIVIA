@@ -11,7 +11,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
  */
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
-  if (!UUID.test(id)) return candidateJson(auth, { error: "identifiant_invalide" }, { status: 400 });
+  if (!UUID.test(id)) return NextResponse.json({ error: "identifiant_invalide" }, { status: 400 });
 
   const auth = await resolveCandidateSession(request);
   if (!auth.ok) return NextResponse.json({ error: "session_invalide" }, { status: 401 });
@@ -51,10 +51,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
  */
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
-  if (!UUID.test(id)) return candidateJson(auth, { error: "identifiant_invalide" }, { status: 400 });
+  if (!UUID.test(id)) return NextResponse.json({ error: "identifiant_invalide" }, { status: 400 });
 
   const auth = await resolveCandidateSession(request);
-  if (!auth.ok) return __UNAUTHENTICATED__;
+  if (!auth.ok) return NextResponse.json({ error: "session_invalide" }, { status: 401 });
   const { user, accessToken } = auth;
 
   const rl = applyRateLimit(request, { max: 20, windowMs: 60_000, keyPrefix: "candidate:application:update" });
@@ -149,10 +149,10 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
  */
 export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
-  if (!UUID.test(id)) return candidateJson(auth, { error: "identifiant_invalide" }, { status: 400 });
+  if (!UUID.test(id)) return NextResponse.json({ error: "identifiant_invalide" }, { status: 400 });
 
   const auth = await resolveCandidateSession(request);
-  if (!auth.ok) return __UNAUTHENTICATED__;
+  if (!auth.ok) return NextResponse.json({ error: "session_invalide" }, { status: 401 });
   const { user, accessToken } = auth;
 
   const rl = applyRateLimit(request, { max: 5, windowMs: 60_000, keyPrefix: "candidate:application:delete" });
