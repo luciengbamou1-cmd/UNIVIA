@@ -1,5 +1,20 @@
--- Synthetic fixture for student photos private storage migration.
--- Used only by CI against an ephemeral PostgreSQL service.
+-- Synthetic PostgreSQL fixture for private student photo Storage policies.
+-- No real student image or Production object is copied into this database.
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    CREATE ROLE anon NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    CREATE ROLE authenticated NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    CREATE ROLE service_role NOLOGIN BYPASSRLS;
+  END IF;
+END;
+$$;
+
 CREATE SCHEMA IF NOT EXISTS storage;
 CREATE SCHEMA IF NOT EXISTS auth;
 CREATE SCHEMA IF NOT EXISTS private;
@@ -9,7 +24,6 @@ CREATE TABLE storage.buckets (
   name text NOT NULL,
   owner uuid,
   public boolean NOT NULL DEFAULT false,
-  avif_autodetection boolean NOT NULL DEFAULT false,
   file_size_limit bigint,
   allowed_mime_types text[],
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -22,13 +36,18 @@ CREATE TABLE storage.objects (
   name text NOT NULL,
   owner uuid,
   owner_id uuid,
-  version text,
-  path_tokens text[],
   metadata jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  last_accessed_at timestamptz
+  UNIQUE (bucket_id, name)
 );
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+
+CREATE OR REPLACE FUNCTION storage.foldername(object_name text)
+RETURNS text[]
+LANGUAGE sql
+IMMUTABLE
+AS $$ SELECT string_to_array(object_name, '/') $$;
 
 CREATE TABLE public.schools (
   id uuid PRIMARY KEY,
@@ -36,24 +55,11 @@ CREATE TABLE public.schools (
   is_demo boolean NOT NULL DEFAULT false
 );
 
-CREATE TABLE public.teachers (
+CREATE TABLE public.students (
   id uuid PRIMARY KEY,
   school_id uuid NOT NULL REFERENCES public.schools(id),
   nom text NOT NULL,
-  prenom text,
-  UNIQUE (school_id, id)
-);
-
-CREATE TABLE public.students (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id uuid NOT NULL REFERENCES public.schools(id),
-  nom text NOT NULL,
-  prenom text,
-  code_qr text,
   photo_url text,
-  is_demo boolean NOT NULL DEFAULT false,
-  archived_at timestamptz,
-  created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (school_id, id)
 );
 
@@ -70,41 +76,77 @@ CREATE TABLE public.school_memberships (
   teacher_id uuid
 );
 
-CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
-  SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+CREATE OR REPLACE FUNCTION auth.uid()
+RETURNS uuid
+LANGUAGE sql
+STABLE
+AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 
-CREATE OR REPLACE FUNCTION private.is_platform_admin() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT coalesce(current_setting('univia.platform_admin', true), 'off') = 'on' $$;
+CREATE OR REPLACE FUNCTION private.is_platform_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.app_user_roles r
+    WHERE r.user_id = (SELECT auth.uid()) AND r.role = 'dev'
+  )
+$$;
 
-CREATE OR REPLACE FUNCTION private.current_school_id() RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT nullif(current_setting('univia.current_school_id', true), '')::uuid $$;
+CREATE OR REPLACE FUNCTION private.current_school_id()
+RETURNS uuid
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$ SELECT null::uuid $$;
 
-CREATE OR REPLACE FUNCTION private.current_school_role() RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT nullif(current_setting('univia.current_school_role', true), '') $$;
+CREATE OR REPLACE FUNCTION private.current_school_role()
+RETURNS text
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$ SELECT null::text $$;
 
-CREATE OR REPLACE FUNCTION private.current_teacher_id() RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT nullif(current_setting('univia.current_teacher_id', true), '')::uuid $$;
-
-CREATE OR REPLACE FUNCTION private.audit_row_change() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN IF tg_op = 'DELETE' THEN RETURN old; END IF; RETURN new; END; $$;
+CREATE OR REPLACE FUNCTION private.current_teacher_id()
+RETURNS uuid
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$ SELECT null::uuid $$;
 
 GRANT USAGE ON SCHEMA public, private, auth, storage TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.is_platform_admin() TO authenticated;
+GRANT EXECUTE ON FUNCTION private.current_school_id() TO authenticated;
+GRANT EXECUTE ON FUNCTION private.current_school_role() TO authenticated;
+GRANT EXECUTE ON FUNCTION private.current_teacher_id() TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON storage.objects TO authenticated;
+GRANT SELECT ON storage.buckets TO authenticated;
 
 INSERT INTO public.schools (id, slug) VALUES
-  ('10000000-0000-0000-0000-000000000001','school-a'),
-  ('10000000-0000-0000-0000-000000000002','school-b');
+  ('10000000-0000-0000-0000-000000000001', 'school-a'),
+  ('10000000-0000-0000-0000-000000000002', 'school-b');
 
-INSERT INTO public.teachers (id, school_id, nom, prenom) VALUES
-  ('40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Diallo','Aminata');
+INSERT INTO public.app_user_roles (user_id, role)
+VALUES ('00000000-0000-0000-0000-000000000001', 'dev');
 
--- Legacy public bucket and photo_url column
+INSERT INTO public.school_memberships (user_id, school_id, status, role) VALUES
+  ('00000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'active', 'director'),
+  ('00000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', 'active', 'director'),
+  ('00000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000002', 'active', 'director'),
+  ('00000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000001', 'active', 'teacher'),
+  ('00000000-0000-0000-0000-000000000005', '10000000-0000-0000-0000-000000000001', 'active', 'accountant');
+
+-- The legacy bucket is deliberately empty. photo_url values below are local
+-- root-relative assets, not Storage object URLs; the migration must preserve them.
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types) VALUES
-  ('students','students',true,5242880,ARRAY['image/png','image/jpeg','image/webp']);
-
-INSERT INTO storage.objects (bucket_id, name) VALUES
-  ('students','10000000-0000-0000-0000-000000000001/verifycheck-student-boy.png'),
-  ('students','10000000-0000-0000-0000-000000000002/verifycheck-student-girl.png');
+  ('students', 'students', true, 5242880, ARRAY['image/png', 'image/jpeg', 'image/webp']);
 
 INSERT INTO public.students (id, school_id, nom, photo_url) VALUES
-  ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Legacy Student A','/storage/v1/object/public/students/10000000-0000-0000-0000-000000000001/verifycheck-student-boy.png'),
-  ('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','Legacy Student B','/storage/v1/object/public/students/10000000-0000-0000-0000-000000000002/verifycheck-student-girl.png');
+  ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'Legacy Student A', '/students/verifycheck-student-boy.png'),
+  ('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', 'Legacy Student B', '/students/verifycheck-student-girl.png');
