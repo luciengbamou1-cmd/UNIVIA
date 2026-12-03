@@ -723,7 +723,7 @@ jobs:
             -f supabase/migrations/20261130011800_block_platform_dev_tenant_rls_bypass.sql
           psql -h localhost -U postgres -d univia_student_photos_test -v ON_ERROR_STOP=1 \
             -f supabase/migrations/20261203000000_student_photos_private_storage.sql
-          psql -h localhost -U postgres -d univia_student_photos_test -v ON_ERROR_STOP=1 \\
+          psql -h localhost -U postgres -d univia_student_photos_test -v ON_ERROR_STOP=1 \
             -f supabase/migrations/20261203160000_provision_private_student_photo_bucket.sql
 
       - name: Verify private bucket, tenant isolation and upload restrictions
