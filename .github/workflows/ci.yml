@@ -751,6 +751,7 @@ jobs:
           needs.postgres-migrations.result != 'success' ||
           needs.postgres-academic-rules.result != 'success' ||
           needs.postgres-tenant-rls.result != 'success' ||
+          needs.postgres-student-photos-private.result != 'success' ||
           needs.lint.result != 'success' ||
           needs.test.result != 'success' ||
           needs.build.result != 'success' ||
