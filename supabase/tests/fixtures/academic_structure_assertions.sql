@@ -24,6 +24,21 @@ begin
   if v_program.structure_model <> 'lmd' then raise exception 'legacy_lmd_program_must_be_backfilled_as_lmd'; end if;
   if v_program.lmd_level_id is null then raise exception 'legacy_lmd_level_must_be_preserved'; end if;
 
+  -- Historical LMD maquettes stay readable and are not recalculated by the migration.
+  if (select total_credits from public.curriculum_versions
+      where id = '57000000-0000-0000-0000-000000000001') <> 180 then
+    raise exception 'legacy_curriculum_credits_must_be_preserved';
+  end if;
+  if (select credits from public.ues
+      where id = '58000000-0000-0000-0000-000000000001') <> 6 then
+    raise exception 'legacy_ue_credits_must_be_preserved';
+  end if;
+  if (select semester_id from public.ues
+      where id = '58000000-0000-0000-0000-000000000001') is distinct from
+     '53000000-0000-0000-0000-000000000001' then
+    raise exception 'legacy_ue_semester_must_be_preserved';
+  end if;
+
   -- A non-LMD program can omit LMD level, credits and standard semesters.
   insert into public.programs (
     school_id, department_id, lmd_level_id, name, code, degree_type,
@@ -37,6 +52,15 @@ begin
   if v_custom.structure_model <> 'bts' or v_custom.lmd_level_id is not null
      or v_custom.total_credits is not null or v_custom.duration_periods <> 4 then
     raise exception 'non_lmd_program_must_not_require_lmd_fields';
+  end if;
+
+  -- LMD and non-LMD structures must coexist in the same establishment.
+  select count(*) into v_cycles
+  from public.programs
+  where school_id = '10000000-0000-0000-0000-000000000001'
+    and structure_model in ('lmd', 'bts');
+  if v_cycles < 2 then
+    raise exception 'lmd_and_non_lmd_programs_must_coexist_in_the_same_school';
   end if;
 
   begin
@@ -229,6 +253,17 @@ begin
   if v_student.matricule = v_legacy.matricule then
     raise exception 'matricule_sequence_must_not_reuse_backfilled_numbers';
   end if;
+
+  -- Duplicate matricule assignment is rejected by the tenant-unique history rule.
+  begin
+    insert into public.student_matricule_assignments (
+      school_id, student_id, matricule, source
+    ) values (
+      '10000000-0000-0000-0000-000000000001', v_student.id, v_legacy.matricule, 'backfill'
+    );
+    raise exception 'duplicate_matricule_assignment_unexpectedly_succeeded';
+  exception when unique_violation then null;
+  end;
 
   -- Opaque QR rotation revokes the previous token and issues a fresh one.
   v_old_qr := v_legacy.code_qr;

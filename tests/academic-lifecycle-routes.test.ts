@@ -104,6 +104,15 @@ test("matricule backfill is gated, auditable and never reuses a number", () => {
   assert.match(qr, /current_setting\('univia\.matricule_backfill', true\) = 'on'/);
 });
 
+test("counter locking and tenant-unique history protect matricule assignment", () => {
+  assert.match(qr, /select next_value into v_next[\s\S]*?for update/);
+  assert.match(
+    qr,
+    /insert into public\.student_matricule_counters[\s\S]*?next_value - 1 into v_number/,
+  );
+  assert.match(qr, /unique \(school_id, matricule\)/);
+});
+
 test("QR scan journaling stores digests only and rejects cross-tenant writes", () => {
   assert.match(qr, /create table if not exists public\.student_qr_scan_log/);
   assert.match(qr, /outcome in \('valid', 'invalid', 'revoked', 'archived', 'wrong_tenant'\)/);
