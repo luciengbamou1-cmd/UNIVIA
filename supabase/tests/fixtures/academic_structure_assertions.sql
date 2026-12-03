@@ -216,7 +216,8 @@ begin
   select private.backfill_student_matricules(
     '10000000-0000-0000-0000-000000000001', true
   ) into v_pending;
-  if (v_pending->>'pending')::int < 1 or (v_pending->>'assigned')::int <> 0 then
+  if coalesce((v_pending->>'pending')::int, -1) < 1
+     or coalesce((v_pending->>'assigned')::int, -1) <> 0 then
     raise exception 'backfill_dry_run_must_report_legacy_rows_without_writing';
   end if;
 
@@ -228,7 +229,7 @@ begin
   select private.backfill_student_matricules(
     '10000000-0000-0000-0000-000000000001', false
   ) into v_backfill;
-  if (v_backfill->>'assigned')::int < 1 then
+  if coalesce((v_backfill->>'assigned')::int, -1) < 1 then
     raise exception 'backfill_must_assign_legacy_matricules';
   end if;
 
