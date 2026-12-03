@@ -1,67 +1,43 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerSupabase } from "@/lib/auth";
+import { createSupabaseAdmin } from "@/lib/supabase-admin";
+import { candidateJson } from "@/lib/candidate-auth";
 
-/**
- * GET /api/admissions/candidates/auth/session
- * Récupère la session candidat courante.
- * Utilisé pour vérifier l'authentification côté client.
- */
 export async function GET(request: NextRequest) {
-  const refreshToken = request.cookies.get("sb-candidate-refresh-token")?.value;
-  let accessToken = request.cookies.get("sb-candidate-access-token")?.value;
+  // Resolve candidate session from HTTP-only access token cookie
+  const accessToken = request.cookies.get("sb-can-access")?.value;
 
-  const supabase = createServerSupabase(accessToken);
+  let auth: { ok: true; user: any; candidate: any } | { ok: false } = { ok: false };
 
-  // Essayer de rafraîchir la session si access token expiré
-  let session = null;
   if (accessToken) {
-    const { data: { user }, error } = await supabase.auth.getUser(accessToken);
-    if (!error && user) {
-      session = { user };
+    const client = createServerSupabase(accessToken);
+    const { data, error } = client.auth.getUser(accessToken);
+    if (!error && data?.user) {
+      const uc = createServerSupabase(accessToken);
+      const { data: candidate, error: ce } = await uc.from("candidates")
+        .select("id,email,full_name")
+        .eq("id", data.user.id)
+        .maybeSingle();
+      if (!ce && candidate?.is_active) {
+        auth = { ok: true, user: data.user, candidate };
+      }
+      if (!ce) {
+        await createSupabaseAdmin().auth.admin.signOut(accessToken, "global");
+      }
     }
   }
 
-  if ((!session || !session.user) && refreshToken) {
-    const { data: refreshed, error } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
-    if (!error && refreshed.session) {
-      accessToken = refreshed.session.access_token;
-      session = { user: refreshed.session.user };
-    }
-  }
-
-  if (!session?.user) {
+  if (!auth.ok) {
     return NextResponse.json({ authenticated: false });
   }
 
-  const supabaseAdmin = createServerSupabase(accessToken);
-
-  // Récupérer le profil candidat
-  const { data: candidate, error: candidateError } = await supabaseAdmin.from("candidates")
-    .select("id,email,full_name,phone,date_of_birth,nationality,is_active,email_confirmed_at,created_at")
-    .eq("id", session.user.id)
-    .maybeSingle();
-
-  if (candidateError || !candidate || !candidate.is_active) {
-    return NextResponse.json({ authenticated: false });
-  }
-
-  if (!accessToken) {
-    return NextResponse.json({ authenticated: false });
-  }
-
-  const response = NextResponse.json({
+  // Use candidateJson helper which sets HTTP-only cookies via setCandidateSessionCookies
+  return candidateJson(auth, {
     authenticated: true,
-    candidate: candidate,
-    session: { access_token: accessToken, refresh_token: refreshToken },
+    candidate: {
+      id: auth.candidate.id,
+      email: auth.candidate.email,
+      full_name: auth.candidate.full_name,
+    },
   });
-
-  response.cookies.set("sb-candidate-access-token", accessToken, {
-    httpOnly: true,
-    secure: true,
-    sameSite: "lax",
-    maxAge: 60 * 15,
-    path: "/",
-  });
-
-  return response;
 }

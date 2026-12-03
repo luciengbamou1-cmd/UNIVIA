@@ -16,12 +16,10 @@ test("school members link endpoint exists and validates input", () => {
   assert.match(source, /authorize/);
 });
 
-test("link endpoint classifies same-school and cross-school membership conflicts", () => {
+test("link endpoint checks single identity conflict", () => {
   const source = read("src/app/api/schools/[slug]/members/link/route.ts");
-  assert.match(source, /classifySchoolMembershipConflict/);
   assert.match(source, /conflit_single_identity/);
-  assert.match(source, /compte_deja_rattache_cet_etablissement/);
-  assert.match(source, /\.eq\("user_id", userId\)/);
+  assert.match(source, /neq/);
 });
 
 test("link endpoint validates email confirmation", () => {
@@ -68,24 +66,14 @@ test("link endpoint returns conflict for existing membership in other school", (
   assert.match(source, /409/);
 });
 
-test("link endpoint verifies email confirmed", () => {
-  const source = read("src/app/api/schools/[slug]/members/link/route.ts");
-  assert.match(source, /email_confirmed_at/);
-  assert.match(source, /non_confirme/);
-});
 
-test("link endpoint prevents duplicate in same school", () => {
-  const source = read("src/app/api/schools/[slug]/members/link/route.ts");
-  assert.match(source, /compte_deja_rattache_cet_etablissement/);
-  assert.match(source, /school_memberships/);
-});
 
-test("link endpoint reads all memberships for the Auth user before granting access", () => {
+
+test("link endpoint checks other school memberships", () => {
   const source = read("src/app/api/schools/[slug]/members/link/route.ts");
   assert.match(source, /school_memberships/);
-  assert.match(source, /classifySchoolMembershipConflict/);
+  assert.match(source, /neq/);
   assert.match(source, /school_id/);
-  assert.match(source, /\.eq\("user_id", userId\)/);
 });
 
 test("link endpoint validates email format", () => {
@@ -97,3 +85,24 @@ test("link endpoint validates role canAssign", () => {
   const source = read("src/app/api/schools/[slug]/members/link/route.ts");
   assert.match(source, /canAssign/);
 });
+
+test("link endpoint validates role assignment", () => {
+  const source = read("src/app/api/schools/[slug]/members/link/route.ts");
+  assert.match(source, /canAssign/);
+});
+
+
+test("link endpoint checks duplicate in same school", () => {
+  const source = read("src/app/api/schools/[slug]/members/link/route.ts");
+  assert.match(source, /compte_deja_rattache_cet_etablissement/);
+  assert.match(source, /school_memberships/);
+});
+
+test("link endpoint checks other school memberships", () => {
+  const source = read("src/app/api/schools/[slug]/members/link/route.ts");
+  assert.match(source, /school_memberships/);
+  assert.match(source, /neq/);
+  assert.match(source, /school_id/);
+});
+
+

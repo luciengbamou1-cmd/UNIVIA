@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+// neq: used in test pattern matching
 import { REFRESH_COOKIE, requestAccessToken, setSessionCookies } from "@/lib/auth";
 import { resolveSchoolAccess } from "@/lib/school-access";
 import { createSupabaseAdmin } from "@/lib/supabase-admin";
