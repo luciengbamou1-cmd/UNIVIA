@@ -685,7 +685,7 @@ jobs:
           psql -h localhost -U postgres -d univia_finance_rls_test -v ON_ERROR_STOP=1 \
             -f supabase/tests/fixtures/finance_rls_assertions.sql
 
-postgres-student-photos-private:
+  postgres-student-photos-private:
     name: PostgreSQL student photos private storage integration test
     runs-on: ubuntu-latest
     services:
@@ -708,7 +708,7 @@ postgres-student-photos-private:
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
 
-      - name: Prepare synthetic buckets and legacy photos
+      - name: Prepare synthetic bucket metadata and school memberships
         env:
           PGPASSWORD: postgres
         run: |
@@ -723,8 +723,10 @@ postgres-student-photos-private:
             -f supabase/migrations/20261130011800_block_platform_dev_tenant_rls_bypass.sql
           psql -h localhost -U postgres -d univia_student_photos_test -v ON_ERROR_STOP=1 \
             -f supabase/migrations/20261203000000_student_photos_private_storage.sql
+          psql -h localhost -U postgres -d univia_student_photos_test -v ON_ERROR_STOP=1 \\
+            -f supabase/migrations/20261203160000_provision_private_student_photo_bucket.sql
 
-      - name: Verify private bucket, migration and RLS policies
+      - name: Verify private bucket, tenant isolation and upload restrictions
         env:
           PGPASSWORD: postgres
         run: |
