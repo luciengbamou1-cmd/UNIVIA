@@ -153,11 +153,8 @@ create policy "school staff read admission documents" on storage.objects
       (select private.is_platform_admin())
       or (
         (storage.foldername(name))[1] in (
-          select id::text from public.candidates
-          where id in (
-            select candidate_id from public.applications
-            where school_id = (select private.current_school_id())
-          )
+          select candidate_id::text from public.applications
+          where school_id = (select private.current_school_id())
         )
         and (select private.current_school_role()) in ('director', 'admin', 'admissions')
       )
