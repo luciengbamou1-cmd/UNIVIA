@@ -50,8 +50,8 @@ Cette section supersède les statuts historiques plus bas lorsque les deux diver
 
 | Domain | Expected Behavior | Source | Existing Implementation | Related Files | Status |
 |---|---|---|---|---|---|
-| Migration inventory | 20 local migrations reconciled with Production state | Mandate §2 | Marker migrations created (5 files); 15 migrations remain to reconcile | `supabase/migrations/202612040*.sql`; `docs/MIGRATION_RECONCILIATION_PLAN.md` | `PARTIALLY_IMPLEMENTED` |
-| Migration production gap | Identify 11 unapplied local migrations vs 8 applied in Production | Mandate §4.3 | Gap identified via `docs/MIGRATION_RECONCILIATION_PLAN.md` | Same as above | `PARTIALLY_IMPLEMENTED` |
+| Migration inventory | Réconcilier les 35 fichiers de migration locaux avec Production | Mandate §2 | 30 migrations horodatées + 5 historiques ; 8 versions dans l'historique distant ; 22 migrations horodatées et 5 historiques absentes. Les marqueurs ne remplacent pas un diff objet par objet. | `docs/MIGRATION_RECONCILIATION_PLAN.md` | `BLOCKED_EXTERNAL` |
+| Migration production gap | Démontrer chaque écart entre Git et le schéma Production sans réparation artificielle de l'historique | Mandate §4.3 | 22 migrations horodatées locales et 5 fichiers historiques absents des 8 versions distantes. Les objets existants sans migration tracée exigent un diff préalable. | `docs/MIGRATION_RECONCILIATION_PLAN.md` | `BLOCKED_EXTERNAL` |
 | API route inventory | 109 handlers catalogued with tenant-scoping | `docs/INVENTORY_API_ROUTES.md` | 109 handlers inventoried | `src/app/api/**/route.ts` | `DONE_VERIFIED` |
 | Role-based permissions | Authorization matrix per role | Mandate §4.2 | ROLE_CAPABILITIES in `src/lib/school-permissions.ts` | `src/lib/school-permissions.ts`; tests in `tests/` | `IMPLEMENTED_UNVERIFIED` |
 | Security threat model | Documented threats and mitigations | `docs/SECURITY_THREAT_MODEL.md` | Threat model documented | `docs/SECURITY_THREAT_MODEL.md` | `DONE_VERIFIED` |
@@ -66,13 +66,13 @@ Cette section supersède les statuts historiques plus bas lorsque les deux diver
 |---|---|---|---|---|---|
 | Cross-tenant access prevention | User school A must not access school B's resources | Mandate §4.1 | RLS policies on core tables; `school_id` filtering in API routes | `supabase/migrations/`; `src/lib/school-permissions.ts`; API routes under `/schools/{slug}` | `IMPLEMENTED_UNVERIFIED` |
 | School membership isolation | `school_memberships` enforces single-tenant per user | Mandate §4.1 | Table exists locally; not yet in Production | `supabase/migrations/20261129003915.sql`; `src/lib/auth.ts` | `BLOCKED_EXTERNAL` |
-| Platform DEV RLS bypass | `is_platform_admin()` must not bypass tenant RLS | Mandate §4.3 | Bypass present in code; migration #16 blocks it | `supabase/migrations/20261130011800_block_platform_dev_tenant_rls_bypass.sql`; `src/middleware.ts` | `BLOCKED_DECISION` |
+| Platform DEV RLS bypass | `is_platform_admin()` must not bypass tenant RLS | Mandate §4.3 | Migration locale présente et tests CI synthétiques verts ; policies Production toujours avec la branche bypass. | `supabase/migrations/20261130011800_block_platform_dev_tenant_rls_bypass.sql`; issue #309 | `BLOCKED_EXTERNAL` |
 
 ### 1.2 Financial Confidentiality
 
 | Domain | Expected Behavior | Source | Existing Implementation | Related Files | Status |
 |---|---|---|---|---|---|
-| Accountant-only financial detail | Only accountant role can access detailed student financial accounts | Mandate §4.2 | `finance_accountant_only_rls.sql` migration; test `finance-rls.test.ts` validates | `supabase/migrations/20261210000000_finance_accountant_only_rls.sql`; `tests/finance-rls.test.ts` | `DONE_VERIFIED` |
+| Accountant-only financial detail | Only accountant role can access detailed student financial accounts | Mandate §4.2 | Migration et tests CI synthétiques prêts ; policies Production autorisent encore direction et administration. | `supabase/migrations/20261210000000_finance_accountant_only_rls.sql`; issue #304 | `BLOCKED_EXTERNAL` |
 | Direction gets aggregates only | Direction sees authorized aggregate indicators, not individual accounts | Mandate §4.2 | `aggregate financial indicators` test; `school_entitlements` vue | `supabase/migrations/20261206000000_plans_entitlements.sql`; `tests/aggregate-financial-indicators.test.ts` | `IMPLEMENTED_UNVERIFIED` |
 | Admissions must not access accounting | Admissions role cannot access accounting data | Mandate §4.2 | `roleCanAccess("admissions", "finance_read")` returns false | `src/lib/school-permissions.ts`; tests validate | `DONE_VERIFIED` |
 
@@ -80,21 +80,21 @@ Cette section supersède les statuts historiques plus bas lorsque les deux diver
 
 | Domain | Expected Behavior | Source | Existing Implementation | Related Files | Status |
 |---|---|---|---|---|---|
-| Least privilege | `authenticated`, `anon`, `service_role` with minimal grants | Mandate §4.3 | Schema grants documented; RLS policies per table | `supabase/schema.sql`; migration RLS policies | `IMPLEMENTED_UNVERIFIED` |
+| Least privilege | `authenticated`, `anon`, `service_role` with minimal grants | Mandate §4.3 | Migration ACL et test CI disponibles ; privilèges PostgreSQL dangereux toujours observés sur le rôle `authenticated` en Production. | `supabase/migrations/20261130010500_restrict_public_table_acl_defaults.sql`; issue #308 | `BLOCKED_EXTERNAL` |
 | Security definer functions | Functions with `security definer` properly restricted | Mandate §4.3 | `audit_row_change()`, `log_support_action()`, `refresh_school_entitlements()` | `supabase/migrations/` | `IMPLEMENTED_UNVERIFIED` |
 
 ### 1.4 Production Migration Reconciliation
 
 | Domain | Expected Behavior | Source | Existing Implementation | Related Files | Status |
 |---|---|---|---|---|---|
-| Git vs Production consistency | Migration timestamps and dependencies consistent | Mandate §4.4 | Gap identified: 11 of 20 local migrations not in Production | `docs/MIGRATION_RECONCILIATION_PLAN.md`; git log vs `supabase migration list` | `PARTIALLY_IMPLEMENTED` |
-| Safe backup/rollback plan | Never reset Production without plan | Mandate §4.4 | Documentation exists; no Production changes made yet | `docs/PRODUCTION_BACKUP_RESTORE_ROLLBACK.md` | `DONE_VERIFIED` |
+| Git vs Production consistency | Migration timestamps and dependencies consistent | Mandate §4.4 | Écart documenté : 35 fichiers locaux (30 horodatés + 5 historiques) contre 8 versions distantes ; 22 migrations horodatées et 5 historiques absentes. | `docs/MIGRATION_RECONCILIATION_PLAN.md`; Supabase history read-only | `BLOCKED_EXTERNAL` |
+| Safe backup/rollback plan | Never reset Production without plan | Mandate §4.4 | Procédure de sauvegarde/restauration documentée ; aucune sauvegarde Production n'a été créée/validée pendant cette mission. | `docs/PRODUCTION_BACKUP_RESTORE_ROLLBACK.md` | `IMPLEMENTED_UNVERIFIED` |
 
 ### 1.5 Security Tests
 
 | Domain | Expected Behavior | Source | Existing Implementation | Related Files | Status |
 |---|---|---|---|---|---|
-| Cross-tenant integration tests | Reproducible PostgreSQL tests for cross-tenant access | Mandate §4.5 | Test skeleton exists; needs real DB setup | `tests/cross-tenant-isolation.test.ts` (needs creation) | `NOT_IMPLEMENTED` |
+| Cross-tenant integration tests | Reproducible synthetic PostgreSQL tests for cross-tenant access and platform DEV non-bypass | Mandate §4.5 | Job PostgreSQL « platform DEV tenant-RLS integration test » passe dans CI (#47024750434). Ces tests ne remplacent pas la vérification Production, qui échoue encore sur le bypass actuel. | CI PostgreSQL #47024750434; issue #309 | `DONE_VERIFIED` (CI synthétique seulement) |
 | Student access tests | Student role access boundaries | Mandate §4.5 | Part of multi-tenant-isolation.test.ts | `tests/multi-tenant-isolation.test.ts` | `IMPLEMENTED_UNVERIFIED` |
 
 ---
