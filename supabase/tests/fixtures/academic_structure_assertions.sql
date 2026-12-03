@@ -311,7 +311,7 @@ begin
   );
 
   insert into public.academic_cycles (school_id, code, name)
-  values ('10000000-0000-0000-0000-000000000002', 'B', 'Cycle B');
+  values ('10000000-0000-0000-0000-000000000002', 'CYCLEB', 'Cycle B');
 
   -- Internal history tables are read-only for authenticated clients.
   if has_table_privilege('authenticated', 'public.student_result_changes', 'INSERT') then
