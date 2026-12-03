@@ -11,6 +11,7 @@ declare
   v_group public.student_groups%rowtype;
   v_path public.student_academic_paths%rowtype;
   v_version uuid;
+  v_cycles int;
   v_admin uuid;
   v_result public.student_results%rowtype;
   v_old_qr text;
