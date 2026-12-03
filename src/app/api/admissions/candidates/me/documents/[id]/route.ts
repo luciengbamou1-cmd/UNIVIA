@@ -1,46 +1,91 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerSupabase } from "@/lib/auth";
-import { resolveCandidateSession, candidateJson } from "@/lib/candidate-auth";
+import { candidateJson, resolveCandidateSession } from "@/lib/candidate-auth";
 import { applyRateLimit } from "@/lib/rate-limit";
-import { isValidEmailAddress } from "@/lib/validation";
 
-export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const resolved = await resolveCandidateSession(request);
-  if (!resolved.ok) {
-    return NextResponse.json({ error: "non_authentifie" }, { status: 401 });
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/**
+ * DELETE /api/admissions/candidates/me/documents/[id]
+ * Supprime un document seulement si sa candidature est encore modifiable.
+ * Le fichier est sauvegardé temporairement pour pouvoir compenser un échec DB.
+ */
+export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const { id } = await context.params;
+  if (!UUID.test(id)) {
+    return NextResponse.json({ error: "identifiant_invalide" }, { status: 400 });
   }
 
-  const id = await context.params;
-  // Access token for Supabase API calls
-  const accessToken = resolved.accessToken ?? "";
-  const supabase = createServerSupabase(accessToken);
-  const { data: document, error } = await supabase.from("candidate_documents")
+  const auth = await resolveCandidateSession(request);
+  if (!auth.ok) {
+    return NextResponse.json({ error: "session_invalide" }, { status: 401 });
+  }
+  const { user, accessToken } = auth;
+
+  const rl = applyRateLimit(request, { max: 10, windowMs: 60_000, keyPrefix: "candidate:document:delete" });
+  if (!rl.allowed) {
+    return candidateJson(auth, { error: "trop_de_requetes" }, { status: 429 });
+  }
+
+  const supabaseAdmin = createServerSupabase(accessToken);
+  const { data: document, error: docError } = await supabaseAdmin.from("application_documents")
     .select(`
-      id,
-      type,
-      filename,
-      storage_path,
-      mime_type,
-      size,
-      uploaded_at,
-      verified,
-      verification_error,
-      verification_at,
-      uploader:auth.users (
-        id,
-        email
-      )
+      id, storage_path, mime_type,
+      applications!inner(candidate_id, status)
     `)
-    .eq("id", id.id)
-    .eq("candidate_id", resolved.candidate?.id)
+    .eq("id", id)
+    .eq("applications.candidate_id", user.id)
     .maybeSingle();
 
-  if (error || !document) {
-    return NextResponse.json({ error: "introuvable" }, { status: 404 });
+  if (docError) {
+    return candidateJson(auth, { error: "erreur_base" }, { status: 500 });
+  }
+  if (!document) {
+    return candidateJson(auth, { error: "document_introuvable" }, { status: 404 });
   }
 
-  return candidateJson(
-    { ok: true, candidate: resolved.candidate },
-    { document }
-  );
+  const application = Array.isArray(document.applications)
+    ? document.applications[0]
+    : document.applications;
+  if (!application || !["draft", "submitted"].includes(application.status)) {
+    return candidateJson(auth, { error: "suppression_interdite" }, { status: 400 });
+  }
+
+  if (document.storage_path) {
+    const storage = supabaseAdmin.storage.from("admission-documents");
+    const { data: fileData, error: downloadError } = await storage.download(document.storage_path);
+    if (downloadError || !fileData) {
+      return candidateJson(auth, { error: "suppression_fichier_impossible" }, { status: 500 });
+    }
+
+    const { error: storageError } = await storage.remove([document.storage_path]);
+    if (storageError) {
+      return candidateJson(auth, { error: "suppression_fichier_impossible" }, { status: 500 });
+    }
+
+    const { error: deleteError } = await supabaseAdmin.from("application_documents")
+      .delete()
+      .eq("id", id)
+       .eq("id", id);
+
+    if (deleteError) {
+      const { error: restoreError } = await storage.upload(document.storage_path, fileData, {
+        upsert: true,
+        contentType: document.mime_type ?? "application/octet-stream",
+      });
+      if (restoreError) {
+        return candidateJson(auth, { error: "suppression_et_restauration_impossibles" }, { status: 500 });
+      }
+      return candidateJson(auth, { error: "suppression_impossible" }, { status: 500 });
+    }
+  } else {
+    const { error: deleteError } = await supabaseAdmin.from("application_documents")
+      .delete()
+      .eq("id", id);
+    if (deleteError) {
+      return candidateJson(auth, { error: "suppression_impossible" }, { status: 500 });
+    }
+  }
+
+  return candidateJson(auth, { ok: true });
 }

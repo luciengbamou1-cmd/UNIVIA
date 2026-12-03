@@ -40,6 +40,23 @@ Les tables/modules académiques LMD, admissions/candidats, notifications/journal
 - Le bucket `admission-documents` utilisé par le code candidat est absent de Production.
 - Supabase Security Advisor : `auth_leaked_password_protection` toujours WARN ; aucune configuration Auth modifiée.
 
+### Contrôles supplémentaires Production — 2026-12-03 (lecture seule)
+
+Une seconde inspection directe du catalogue PostgreSQL, des privilèges, des policies RLS et de Storage a confirmé que les problèmes P0 ci-dessous sont toujours actifs dans Production :
+
+- **Bypass tenant DEV :** les policies actives de `students`, `classes`, `courses`, `attendance`, `teachers`, `audit_logs` et d'autres tables conservent une branche `private.is_platform_admin()` en alternative au contrôle d'appartenance scolaire. La fonction et les policies de la migration locale `20261130011800_block_platform_dev_tenant_rls_bypass.sql` ne sont pas reflétées dans l'état distant vérifié.
+- **Confidentialité financière :** les policies actuelles de `payments` et `expenses` autorisent encore `director`, `admin` et `accountant`, avec le bypass plateforme. La migration locale `20261210000000_finance_accountant_only_rls.sql` recrée des policies accountant-only, mais n'est pas appliquée à Production.
+- **Privilèges ACL :** `has_table_privilege` confirme que `authenticated` détient `TRUNCATE`, `REFERENCES` et `TRIGGER` sur plusieurs tables métier. La migration `20261130010500_restrict_public_table_acl_defaults.sql` est présente dans Git mais absente de l'historique distant.
+- **Storage :** l'inspection `storage.buckets` retrouve `school-documents` privé et `students` public. Les buckets `student-photos` et `admission-documents` ne sont pas présents au moment du contrôle.
+- **Student matricule :** la table Production `students` ne possède pas la colonne `matricule` introduite par le code et la migration en préparation côté Git.
+- **Auth :** le contrôle Supabase continue de remonter `auth_leaked_password_protection` en warning.
+
+Ces vérifications n'ont exécuté que des lectures de catalogue et des requêtes SELECT. Les commentaires de preuve correspondants ont été ajoutés aux issues #304, #308, #309 et #315. Elles restent ouvertes.
+
+### Déploiement Vercel observé — 2026-12-03
+
+Le déploiement Production Vercel le plus récent consulté est à l'état `READY`, relié au commit `c0acf564c09fb58b2117096e5b98c811489f1f2c` de `main`. Les alias Production sont associés à cette version antérieure ; le HEAD `f308f04` audité n'est pas ce déploiement. Cela ne signifie pas que l'application entière est prête : les schémas Supabase et les migrations ne sont pas réconciliés. Aucun déploiement n'a été déclenché pendant cette mission.
+
 ### Migrations critiques présentes dans Git mais non appliquées
 
 - `20261130010500_restrict_public_table_acl_defaults.sql` — ACL PostgreSQL.

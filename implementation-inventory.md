@@ -1,7 +1,39 @@
 # UNIVIA — Implementation Inventory
 
-**Snapshot:** Main branch — 2026-12-02  
+**Snapshot initial:** Main branch — 2026-12-02 (premier état d'inventaire, conservé ci-dessous à titre historique)  
 **Purpose:** Track every feature's implementation status per the mandate's status framework.
+
+ 
+
+## Dernier état vérifié — 2026-12-02 (audit Production en lecture seule)
+
+Cette section supersède les statuts historiques plus bas lorsque les deux divergent. Les statuts de cette section décrivent explicitement le niveau de preuve disponible ; une CI synthétique verte ne prouve pas qu'une migration est déployée sur Supabase Production.
+
+| Lot | État vérifié | Statut |
+|---|---|---|
+| P0 — Réconciliation migrations | 35 fichiers locaux suivis (30 migrations horodatées + 5 héritées) ; Supabase Production ne répertorie que 8 versions appliquées. 22 migrations locales horodatées ne figurent pas dans l'historique distant. | `BLOCKED_EXTERNAL` |
+| P0 — Régression CI du HEAD main | Le commit `f308f04` a fait échouer la CI. PR #335 restaure la migration notifications, supprime les routes dupliquées et corrige les API candidat. Le run #47024750434 est entièrement vert ; `main` reste à `f308f04` tant que la PR n'est pas fusionnée. | `PARTIALLY_IMPLEMENTED` (branche vérifiée, main non corrigée) |
+| P1 — Isolation tenant Production | Les policies RLS Production contiennent encore `private.is_platform_admin()` comme branche alternative au contrôle tenant. CI non-bypass est seulement synthétique. Issue #309. | `BLOCKED_EXTERNAL` |
+| P1 — Confidentialité financière Production | Les policies Production de `payments` et `expenses` permettent encore `director`, `admin` et `accountant`. Les détails doivent être comptable-only. Issue #304. | `BLOCKED_EXTERNAL` |
+| P1 — ACL PostgreSQL Production | `authenticated` a encore `TRUNCATE`, `REFERENCES` et `TRIGGER` sur plusieurs tables métier. Issue #308. | `BLOCKED_EXTERNAL` |
+| P1 — Auth | Supabase signale la protection contre les mots de passe compromis désactivée. Issue #315. | `BLOCKED_EXTERNAL` |
+| P1 — Matricule / QR | PR #330 fusionnée et tests PostgreSQL CI présents ; `students.matricule` absent de Production, anciens dossiers sans backfill, journalisation des scans invalides à compléter. Issue #305. | `PARTIALLY_IMPLEMENTED` |
+| P2 — Modèle académique | PR #331 et #333 fusionnées ; migrations fondatrices passées en CI PostgreSQL 17. Structures génériques non-LMD et validation institutionnelle restent incomplètes ; migrations absentes de Production. Issue #306. | `PARTIALLY_IMPLEMENTED` |
+| P3 — Finance | Tests RLS comptable-only verts sur fixtures PostgreSQL ; la configuration Production actuelle contredit la règle. Crédits, échéanciers, bourses et workflows restent à compléter. | `PARTIALLY_IMPLEMENTED` |
+| P4 — Admissions | PR #332 fusionnée mais parcours candidat encore partiel. PR #335 centralise le JWT, met les jetons en cookies HTTP-only et rend la suppression Storage/DB compensable ; tests unitaires/TypeScript/build verts sur le run #47024750434. Bucket `admission-documents` absent de Production, SMTP/pages de récupération à vérifier. Issues #317, #318, #319, #320. | `PARTIALLY_IMPLEMENTED` |
+| P5 — Entitlements SaaS | Modèles/migrations dans Git ; migration non réconciliée sur Production, contrôles de suspension, grâce et renouvellement à prouver. | `BLOCKED_EXTERNAL` / partiel |
+| P6 — Portails | Des dashboards et API existent ; cela ne prouve pas la complétude des parcours ou de leurs droits. Vérification E2E multi-rôles encore requise. | `PARTIALLY_IMPLEMENTED` |
+| P7 — Documents / notifications | RPC de notifications durcies (PR #329) et tests CI ; migration fondatrice non présente sur Production. Le bucket privé des admissions et la génération documentaire restent à réaliser. | `PARTIALLY_IMPLEMENTED` |
+| P8 — Infrastructure | Déploiement Vercel Production `READY` sur le commit antérieur `c0acf564`. Infrastructure privée décrite, mais provisionnement, sauvegarde restaurable, observabilité et capacité multi-écoles non démontrés en Production. | `PARTIALLY_IMPLEMENTED` |
+| P9 — Qualité globale | Run PR #335 #47024750434 terminé avec succès : 8 suites PostgreSQL, installation, 312 tests unitaires, TypeScript, lint, build web, E2E Config Validation et CI Status. Trois commits documentaires ont ensuite complété les documents ; aucun changement de code après le commit testé `5443df1`. Aucun test local (clone bloqué par DNS). `main` demeure à la régression tant que la PR n'est pas fusionnée. | `PARTIALLY_IMPLEMENTED` (branche vérifiée, intégration main en attente) |
+
+### Éléments de déploiement vérifiés
+
+- Supabase Production `univia` : PostgreSQL 17, statut `ACTIVE_HEALTHY`, 8 migrations enregistrées.
+- Vercel : déploiement Production `READY` sur `c0acf564c09fb58b2117096e5b98c811489f1f2c`; le HEAD `f308f04` n'est pas le déploiement qui porte les alias Production.
+- Aucune mutation de Supabase Production et aucun déploiement déclenché pendant cette mission.
+- Le statut global reste **NO-GO Production** jusqu'à clôture des blocages P0 et vérification des parcours critiques.
+
 
 ## Status Framework
 
@@ -18,8 +50,8 @@
 
 | Domain | Expected Behavior | Source | Existing Implementation | Related Files | Status |
 |---|---|---|---|---|---|
-| Migration inventory | 20 local migrations reconciled with Production state | Mandate §2 | Marker migrations created (5 files); 15 migrations remain to reconcile | `supabase/migrations/202612040*.sql`; `docs/MIGRATION_RECONCILIATION_PLAN.md` | `PARTIALLY_IMPLEMENTED` |
-| Migration production gap | Identify 11 unapplied local migrations vs 8 applied in Production | Mandate §4.3 | Gap identified via `docs/MIGRATION_RECONCILIATION_PLAN.md` | Same as above | `PARTIALLY_IMPLEMENTED` |
+| Migration inventory | Réconcilier les 35 fichiers de migration locaux avec Production | Mandate §2 | 30 migrations horodatées + 5 historiques ; 8 versions dans l'historique distant ; 22 migrations horodatées et 5 historiques absentes. Les marqueurs ne remplacent pas un diff objet par objet. | `docs/MIGRATION_RECONCILIATION_PLAN.md` | `BLOCKED_EXTERNAL` |
+| Migration production gap | Démontrer chaque écart entre Git et le schéma Production sans réparation artificielle de l'historique | Mandate §4.3 | 22 migrations horodatées locales et 5 fichiers historiques absents des 8 versions distantes. Les objets existants sans migration tracée exigent un diff préalable. | `docs/MIGRATION_RECONCILIATION_PLAN.md` | `BLOCKED_EXTERNAL` |
 | API route inventory | 109 handlers catalogued with tenant-scoping | `docs/INVENTORY_API_ROUTES.md` | 109 handlers inventoried | `src/app/api/**/route.ts` | `DONE_VERIFIED` |
 | Role-based permissions | Authorization matrix per role | Mandate §4.2 | ROLE_CAPABILITIES in `src/lib/school-permissions.ts` | `src/lib/school-permissions.ts`; tests in `tests/` | `IMPLEMENTED_UNVERIFIED` |
 | Security threat model | Documented threats and mitigations | `docs/SECURITY_THREAT_MODEL.md` | Threat model documented | `docs/SECURITY_THREAT_MODEL.md` | `DONE_VERIFIED` |
@@ -34,13 +66,13 @@
 |---|---|---|---|---|---|
 | Cross-tenant access prevention | User school A must not access school B's resources | Mandate §4.1 | RLS policies on core tables; `school_id` filtering in API routes | `supabase/migrations/`; `src/lib/school-permissions.ts`; API routes under `/schools/{slug}` | `IMPLEMENTED_UNVERIFIED` |
 | School membership isolation | `school_memberships` enforces single-tenant per user | Mandate §4.1 | Table exists locally; not yet in Production | `supabase/migrations/20261129003915.sql`; `src/lib/auth.ts` | `BLOCKED_EXTERNAL` |
-| Platform DEV RLS bypass | `is_platform_admin()` must not bypass tenant RLS | Mandate §4.3 | Bypass present in code; migration #16 blocks it | `supabase/migrations/20261130011800_block_platform_dev_tenant_rls_bypass.sql`; `src/middleware.ts` | `BLOCKED_DECISION` |
+| Platform DEV RLS bypass | `is_platform_admin()` must not bypass tenant RLS | Mandate §4.3 | Migration locale présente et tests CI synthétiques verts ; policies Production toujours avec la branche bypass. | `supabase/migrations/20261130011800_block_platform_dev_tenant_rls_bypass.sql`; issue #309 | `BLOCKED_EXTERNAL` |
 
 ### 1.2 Financial Confidentiality
 
 | Domain | Expected Behavior | Source | Existing Implementation | Related Files | Status |
 |---|---|---|---|---|---|
-| Accountant-only financial detail | Only accountant role can access detailed student financial accounts | Mandate §4.2 | `finance_accountant_only_rls.sql` migration; test `finance-rls.test.ts` validates | `supabase/migrations/20261210000000_finance_accountant_only_rls.sql`; `tests/finance-rls.test.ts` | `DONE_VERIFIED` |
+| Accountant-only financial detail | Only accountant role can access detailed student financial accounts | Mandate §4.2 | Migration et tests CI synthétiques prêts ; policies Production autorisent encore direction et administration. | `supabase/migrations/20261210000000_finance_accountant_only_rls.sql`; issue #304 | `BLOCKED_EXTERNAL` |
 | Direction gets aggregates only | Direction sees authorized aggregate indicators, not individual accounts | Mandate §4.2 | `aggregate financial indicators` test; `school_entitlements` vue | `supabase/migrations/20261206000000_plans_entitlements.sql`; `tests/aggregate-financial-indicators.test.ts` | `IMPLEMENTED_UNVERIFIED` |
 | Admissions must not access accounting | Admissions role cannot access accounting data | Mandate §4.2 | `roleCanAccess("admissions", "finance_read")` returns false | `src/lib/school-permissions.ts`; tests validate | `DONE_VERIFIED` |
 
@@ -48,21 +80,21 @@
 
 | Domain | Expected Behavior | Source | Existing Implementation | Related Files | Status |
 |---|---|---|---|---|---|
-| Least privilege | `authenticated`, `anon`, `service_role` with minimal grants | Mandate §4.3 | Schema grants documented; RLS policies per table | `supabase/schema.sql`; migration RLS policies | `IMPLEMENTED_UNVERIFIED` |
+| Least privilege | `authenticated`, `anon`, `service_role` with minimal grants | Mandate §4.3 | Migration ACL et test CI disponibles ; privilèges PostgreSQL dangereux toujours observés sur le rôle `authenticated` en Production. | `supabase/migrations/20261130010500_restrict_public_table_acl_defaults.sql`; issue #308 | `BLOCKED_EXTERNAL` |
 | Security definer functions | Functions with `security definer` properly restricted | Mandate §4.3 | `audit_row_change()`, `log_support_action()`, `refresh_school_entitlements()` | `supabase/migrations/` | `IMPLEMENTED_UNVERIFIED` |
 
 ### 1.4 Production Migration Reconciliation
 
 | Domain | Expected Behavior | Source | Existing Implementation | Related Files | Status |
 |---|---|---|---|---|---|
-| Git vs Production consistency | Migration timestamps and dependencies consistent | Mandate §4.4 | Gap identified: 11 of 20 local migrations not in Production | `docs/MIGRATION_RECONCILIATION_PLAN.md`; git log vs `supabase migration list` | `PARTIALLY_IMPLEMENTED` |
-| Safe backup/rollback plan | Never reset Production without plan | Mandate §4.4 | Documentation exists; no Production changes made yet | `docs/PRODUCTION_BACKUP_RESTORE_ROLLBACK.md` | `DONE_VERIFIED` |
+| Git vs Production consistency | Migration timestamps and dependencies consistent | Mandate §4.4 | Écart documenté : 35 fichiers locaux (30 horodatés + 5 historiques) contre 8 versions distantes ; 22 migrations horodatées et 5 historiques absentes. | `docs/MIGRATION_RECONCILIATION_PLAN.md`; Supabase history read-only | `BLOCKED_EXTERNAL` |
+| Safe backup/rollback plan | Never reset Production without plan | Mandate §4.4 | Procédure de sauvegarde/restauration documentée ; aucune sauvegarde Production n'a été créée/validée pendant cette mission. | `docs/PRODUCTION_BACKUP_RESTORE_ROLLBACK.md` | `IMPLEMENTED_UNVERIFIED` |
 
 ### 1.5 Security Tests
 
 | Domain | Expected Behavior | Source | Existing Implementation | Related Files | Status |
 |---|---|---|---|---|---|
-| Cross-tenant integration tests | Reproducible PostgreSQL tests for cross-tenant access | Mandate §4.5 | Test skeleton exists; needs real DB setup | `tests/cross-tenant-isolation.test.ts` (needs creation) | `NOT_IMPLEMENTED` |
+| Cross-tenant integration tests | Reproducible synthetic PostgreSQL tests for cross-tenant access and platform DEV non-bypass | Mandate §4.5 | Job PostgreSQL « platform DEV tenant-RLS integration test » passe dans CI (#47024750434). Ces tests ne remplacent pas la vérification Production, qui échoue encore sur le bypass actuel. | CI PostgreSQL #47024750434; issue #309 | `DONE_VERIFIED` (CI synthétique seulement) |
 | Student access tests | Student role access boundaries | Mandate §4.5 | Part of multi-tenant-isolation.test.ts | `tests/multi-tenant-isolation.test.ts` | `IMPLEMENTED_UNVERIFIED` |
 
 ---
