@@ -1,0 +1,5 @@
+{
+  "enabledPlugins": {
+    "notion@anthropic-plugin-directory": true
+  }
+}

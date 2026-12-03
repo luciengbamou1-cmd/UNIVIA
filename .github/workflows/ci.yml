@@ -685,11 +685,57 @@ jobs:
           psql -h localhost -U postgres -d univia_finance_rls_test -v ON_ERROR_STOP=1 \
             -f supabase/tests/fixtures/finance_rls_assertions.sql
 
+postgres-student-photos-private:
+    name: PostgreSQL student photos private storage integration test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: univia_student_photos_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d univia_student_photos_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Prepare synthetic buckets and legacy photos
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d univia_student_photos_test -v ON_ERROR_STOP=1 \
+            -f supabase/tests/fixtures/student_photos_private_storage_setup.sql
+
+      - name: Apply tenant RLS and private storage migrations
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d univia_student_photos_test -v ON_ERROR_STOP=1 \
+            -f supabase/migrations/20261130011800_block_platform_dev_tenant_rls_bypass.sql
+          psql -h localhost -U postgres -d univia_student_photos_test -v ON_ERROR_STOP=1 \
+            -f supabase/migrations/20261203000000_student_photos_private_storage.sql
+
+      - name: Verify private bucket, migration and RLS policies
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d univia_student_photos_test -v ON_ERROR_STOP=1 \
+            -f supabase/tests/fixtures/student_photos_private_storage_assertions.sql
+
 # Aggregate status
   status:
     name: CI Status
     runs-on: ubuntu-latest
-    needs: [typecheck, lint, test, build, e2e, postgres-acl, postgres-migrations, postgres-academic-rules, postgres-tenant-rls, postgres-audit, postgres-student-identifiers, postgres-notifications, postgres-finance-rls]
+    needs: [typecheck, lint, test, build, e2e, postgres-acl, postgres-migrations, postgres-academic-rules, postgres-tenant-rls, postgres-audit, postgres-student-identifiers, postgres-notifications, postgres-finance-rls, postgres-student-photos-private]
     if: always()
     steps:
       - name: Check all jobs passed
@@ -728,6 +774,7 @@ jobs:
           needs.postgres-migrations.result == 'success' &&
           needs.postgres-academic-rules.result == 'success' &&
           needs.postgres-tenant-rls.result == 'success' &&
+          needs.postgres-student-photos-private.result == 'success' &&
           needs.lint.result == 'success' &&
           needs.test.result == 'success' &&
           needs.build.result == 'success' &&
