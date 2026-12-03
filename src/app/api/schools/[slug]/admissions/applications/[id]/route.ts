@@ -1,22 +1,26 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { canTransitionApplication, isApplicationStatus } from "@/lib/admissions";
 import { REFRESH_COOKIE, requestAccessToken, setSessionCookies } from "@/lib/auth";
 import { resolveSchoolAccess } from "@/lib/school-access";
-import { canDecideAdmission, canTransitionAdmission, isAdmissionStatus } from "@/lib/admissions-workflow";
-import { roleCanAccess, type SchoolCapability } from "@/lib/school-permissions";
 import { applyRateLimit } from "@/lib/rate-limit";
+import { createSupabaseAdmin } from "@/lib/supabase-admin";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type Context = { params: Promise<{ slug: string; id: string }> };
 
-async function authorize(request: NextRequest, slug: string, capability: SchoolCapability) {
+function canManageAdmission(actorRole: string): boolean {
+  return ["director", "admin", "admissions"].includes(actorRole);
+}
+
+async function authorize(request: NextRequest, slug: string) {
   const access = await resolveSchoolAccess(
     requestAccessToken(request),
     slug,
     request.cookies.get(REFRESH_COOKIE)?.value
   );
   if (!access.ok) return { response: NextResponse.json({ error: access.error }, { status: access.status }) };
-  if (!roleCanAccess(access.access.role, capability)) {
+  if (!canManageAdmission(access.access.role)) {
     return { response: NextResponse.json({ error: "permission_admissions_requise" }, { status: 403 }) };
   }
   return { access: access.access };
@@ -54,7 +58,7 @@ export async function GET(request: NextRequest, context: Context) {
   const { slug, id } = await context.params;
   if (!UUID.test(id)) return NextResponse.json({ error: "identifiant_invalide" }, { status: 400 });
 
-  const guard = await authorize(request, slug, "admissions_read");
+  const guard = await authorize(request, slug);
   if ("response" in guard) return guard.response;
 
   const rl = applyRateLimit(request, { max: 60, windowMs: 60_000, keyPrefix: "tenant:admissions:application:read" });
@@ -114,7 +118,7 @@ export async function PATCH(request: NextRequest, context: Context) {
   const { slug, id } = await context.params;
   if (!UUID.test(id)) return NextResponse.json({ error: "identifiant_invalide" }, { status: 400 });
 
-  const guard = await authorize(request, slug, "admissions_write");
+  const guard = await authorize(request, slug);
   if ("response" in guard) return guard.response;
 
   const rl = applyRateLimit(request, { max: 20, windowMs: 60_000, keyPrefix: "tenant:admissions:application:update" });
@@ -130,10 +134,6 @@ export async function PATCH(request: NextRequest, context: Context) {
   const body = payload as Record<string, unknown>;
   const status = typeof body.status === "string" ? body.status : undefined;
   const adminNotes = body.admin_notes === undefined || body.admin_notes === "" ? null : typeof body.admin_notes === "string" ? body.admin_notes.trim() : null;
-
-  if ((status === "accepted" || status === "rejected") && !canDecideAdmission(guard.access.role)) {
-    return NextResponse.json({ error: "decision_direction_requise" }, { status: 403 });
-  }
 
   if (status === undefined && adminNotes === null) {
     return NextResponse.json({ error: "aucune_modification" }, { status: 400 });
@@ -153,35 +153,26 @@ export async function PATCH(request: NextRequest, context: Context) {
   // Valider les transitions de statut
   const currentStatus = (application as Record<string, unknown>).status as string;
   if (status !== undefined) {
-    if (
-      !isAdmissionStatus(currentStatus)
-      || !isAdmissionStatus(status)
-      || !canTransitionAdmission(currentStatus, status, canDecideAdmission(guard.access.role))
-    ) {
+    if (!isApplicationStatus(currentStatus) || !isApplicationStatus(status)
+      || !canTransitionApplication(guard.access.role, currentStatus, status)) {
       return NextResponse.json({ error: "transition_invalide" }, { status: 400 });
     }
 
-    const updates: Record<string, unknown> = { status };
-    if (status === "accepted" || status === "rejected") {
-      updates.decided_at = new Date().toISOString();
-      updates.decided_by = guard.access.userId;
-    } else if (status === "under_review") {
-      updates.reviewed_at = new Date().toISOString();
-      updates.reviewed_by = guard.access.userId;
-    } else if (status === "additional_docs_requested") {
-      updates.reviewed_at = new Date().toISOString();
-      updates.reviewed_by = guard.access.userId;
-    }
+    // Use the audited transition_application RPC for all staff status changes
+    const admin = createSupabaseAdmin();
+    const correlationId = crypto.randomUUID();
+    const { data: rpcData, error: rpcError } = await admin.rpc(
+      "transition_application",
+      {
+        p_application_id: id,
+        p_target_status: status,
+        p_reason: adminNotes ?? "",
+        p_correlation_id: correlationId,
+      }
+    );
+    if (rpcError) return NextResponse.json({ error: "mise_a_jour_impossible" }, { status: 500 });
 
-    const { data, error } = await supabase.from("applications")
-      .update(updates)
-      .eq("id", id)
-      .select("id, status, updated_at")
-      .maybeSingle();
-
-    if (error) return NextResponse.json({ error: "mise_a_jour_impossible" }, { status: 500 });
-
-    const response = NextResponse.json({ application: data });
+    const response = NextResponse.json({ application: rpcData });
     if (guard.access.session) setSessionCookies(response, guard.access.session);
     return response;
   }
