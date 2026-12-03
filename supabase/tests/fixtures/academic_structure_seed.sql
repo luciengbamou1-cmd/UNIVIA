@@ -32,7 +32,7 @@ insert into public.programs (
   '10000000-0000-0000-0000-000000000001',
   '55000000-0000-0000-0000-000000000001',
   '51000000-0000-0000-0000-000000000001',
-  'Licence Informatique', 'INFO-L', 'Licence', 6, 180
+  'Licence Informatique', 'INFOL', 'Licence', 6, 180
 );
 
 insert into public.curriculum_versions (
