@@ -1,99 +1,110 @@
--- Behavioral assertions for student photos private storage migration.
--- Run only against the synthetic CI fixture after applying the migration.
+-- Behavioral assertions for the private student photos bucket.
+-- All objects and identities are synthetic; this does not test or perform a
+-- migration of real Production files.
 
 DO $$
 DECLARE
-  v_bucket_id text;
-  v_obj_count int;
-  v_student_photo_url text;
+  legacy_bucket_public boolean;
+  private_bucket_public boolean;
+  legacy_object_count integer;
+  photo_reference text;
 BEGIN
-  PERFORM set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
-  PERFORM set_config('univia.current_school_id','10000000-0000-0000-0000-000000000001','false');
-  PERFORM set_config('univia.current_school_role','director','false');
-
-  -- 1. Private bucket exists
-  SELECT id INTO v_bucket_id FROM storage.buckets WHERE id = 'student-photos';
-  IF v_bucket_id IS NULL THEN
-    RAISE EXCEPTION 'private bucket student-photos must exist';
-  END IF;
-  IF (SELECT public FROM storage.buckets WHERE id = 'student-photos') THEN
-    RAISE EXCEPTION 'student-photos bucket must be private';
+  SELECT public INTO legacy_bucket_public FROM storage.buckets WHERE id = 'students';
+  IF legacy_bucket_public IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'legacy_students_bucket_must_not_remain_public';
   END IF;
 
-  -- 2. Objects migrated to private bucket with tenant paths
-  SELECT count(*) INTO v_obj_count FROM storage.objects WHERE bucket_id = 'student-photos';
-  IF v_obj_count <> 2 THEN
-    RAISE EXCEPTION 'all 2 legacy photos must be moved to student-photos bucket';
+  SELECT public INTO private_bucket_public FROM storage.buckets WHERE id = 'student-photos';
+  IF private_bucket_public IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'student_photos_bucket_must_be_private';
   END IF;
 
-  -- 3. Objects are under tenant folders
-  SELECT count(*) INTO v_obj_count
-  FROM storage.objects
-  WHERE bucket_id = 'student-photos'
-    AND (storage.foldername(name))[1] IN ('10000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002');
-  IF v_obj_count <> 2 THEN
-    RAISE EXCEPTION 'migrated photos must be under tenant folder';
+  SELECT count(*) INTO legacy_object_count FROM storage.objects WHERE bucket_id = 'students';
+  IF legacy_object_count <> 0 THEN
+    RAISE EXCEPTION 'legacy_bucket_must_be_empty_before_being_made_private';
   END IF;
 
-  -- 4. RLS policies exist on storage.objects for student-photos
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'school staff read student photos') THEN
-    RAISE EXCEPTION 'policy school staff read student photos missing';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'school staff upload student photos') THEN
-    RAISE EXCEPTION 'policy school staff upload student photos missing';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'school staff update student photos') THEN
-    RAISE EXCEPTION 'policy school staff update student photos missing';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'school leadership delete student photos') THEN
-    RAISE EXCEPTION 'policy school leadership delete student photos missing';
-  END IF;
-
-  -- 5. Director of school-a can read photo
-  SELECT count(*) INTO v_obj_count
-  FROM storage.objects
-  WHERE bucket_id = 'student-photos'
-    AND (storage.foldername(name))[1] = '10000000-0000-0000-0000-000000000001';
-  IF v_obj_count <> 1 THEN
-    RAISE EXCEPTION 'director must see photos of own school only';
-  END IF;
-
-  -- 6. Director of school-b cannot read school-a photos
-  SELECT count(*) INTO v_obj_count
-  FROM storage.objects
-  WHERE bucket_id = 'student-photos'
-    AND (storage.foldername(name))[1] = '10000000-0000-0000-0000-000000000002';
-  IF v_obj_count <> 0 THEN
-    RAISE EXCEPTION 'director must NOT see photos of other school';
-  END IF;
-
-  -- 7. Teacher cannot read photos
-  PERFORM set_config('univia.current_school_role','teacher',false);
-  SELECT count(*) INTO v_obj_count FROM storage.objects WHERE bucket_id = 'student-photos';
-  IF v_obj_count <> 0 THEN
-    RAISE EXCEPTION 'teacher must NOT read student photos';
-  END IF;
-
-  -- 8. Accountant cannot read photos
-  PERFORM set_config('univia.current_school_role','accountant',false);
-  SELECT count(*) INTO v_obj_count FROM storage.objects WHERE bucket_id = 'student-photos';
-  IF v_obj_count <> 0 THEN
-    RAISE EXCEPTION 'accountant must NOT read student photos';
-  END IF;
-
-  -- 9. Platform DEV cannot read photos (RLS bypass removed)
-  PERFORM set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
-  PERFORM set_config('univia.platform_admin','on',false);
-  SELECT count(*) INTO v_obj_count FROM storage.objects WHERE bucket_id = 'student-photos';
-  IF v_obj_count <> 0 THEN
-    RAISE EXCEPTION 'platform DEV must NOT read student photos';
-  END IF;
-
-  -- 10. Legacy photo_url column updated (demo: no Service Role in CI, just verify structure)
-  SELECT photo_url INTO v_student_photo_url
+  SELECT photo_url INTO photo_reference
   FROM public.students WHERE id = '20000000-0000-0000-0000-000000000001';
-  IF v_student_photo_url IS NULL OR v_student_photo_url NOT LIKE '%student-photos%' THEN
-    RAISE EXCEPTION 'student.photo_url must reference private bucket';
+  IF photo_reference IS DISTINCT FROM '/students/verifycheck-student-boy.png' THEN
+    RAISE EXCEPTION 'root_relative_student_asset_reference_must_be_preserved';
   END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects' AND policyname='school staff read student photos') THEN
+    RAISE EXCEPTION 'private_photo_read_policy_missing';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects' AND policyname='school staff upload student photos') THEN
+    RAISE EXCEPTION 'private_photo_insert_policy_missing';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects' AND policyname='school staff update student photos') THEN
+    RAISE EXCEPTION 'private_photo_update_policy_missing';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects' AND policyname='school leadership delete student photos') THEN
+    RAISE EXCEPTION 'private_photo_delete_policy_missing';
+  END IF;
+
+  INSERT INTO storage.objects (bucket_id, name) VALUES
+    ('student-photos', '10000000-0000-0000-0000-000000000001/photo-a.png'),
+    ('student-photos', '10000000-0000-0000-0000-000000000002/photo-b.png');
 END;
 $$;
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+DO $$
+DECLARE visible_count integer;
+BEGIN
+  SELECT count(*) INTO visible_count FROM storage.objects WHERE bucket_id='student-photos';
+  IF visible_count <> 1 THEN RAISE EXCEPTION 'school_a_director_must_only_read_school_a_photos'; END IF;
+
+  INSERT INTO storage.objects (bucket_id, name)
+  VALUES ('student-photos', '10000000-0000-0000-0000-000000000001/director-upload.png');
+
+  BEGIN
+    INSERT INTO storage.objects (bucket_id, name)
+    VALUES ('student-photos', '10000000-0000-0000-0000-000000000002/cross-tenant-upload.png');
+    RAISE EXCEPTION 'cross_tenant_photo_upload_was_allowed';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$$;
+
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);
+DO $$
+DECLARE visible_count integer;
+BEGIN
+  SELECT count(*) INTO visible_count FROM storage.objects WHERE bucket_id='student-photos';
+  IF visible_count <> 1 THEN RAISE EXCEPTION 'school_b_director_must_only_read_school_b_photos'; END IF;
+END;
+$$;
+
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000004', false);
+DO $$
+DECLARE visible_count integer;
+BEGIN
+  SELECT count(*) INTO visible_count FROM storage.objects WHERE bucket_id='student-photos';
+  IF visible_count <> 0 THEN RAISE EXCEPTION 'teacher_must_not_read_student_photos'; END IF;
+END;
+$$;
+
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000005', false);
+DO $$
+DECLARE visible_count integer;
+BEGIN
+  SELECT count(*) INTO visible_count FROM storage.objects WHERE bucket_id='student-photos';
+  IF visible_count <> 0 THEN RAISE EXCEPTION 'accountant_must_not_read_student_photos'; END IF;
+END;
+$$;
+
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+DO $$
+DECLARE visible_count integer;
+BEGIN
+  SELECT count(*) INTO visible_count FROM storage.objects WHERE bucket_id='student-photos';
+  IF visible_count <> 0 THEN RAISE EXCEPTION 'platform_dev_must_not_read_student_photos'; END IF;
+END;
+$$;
+
+RESET ROLE;
+SELECT 'Private student photo bucket isolation assertions passed' AS result;
