@@ -15,6 +15,13 @@ grant execute on function auth.uid() to authenticated;
 reset role;
 select set_config('request.jwt.claim.sub', '', false);
 
+-- Candidate accounts mirror the auth.users rows, as in a real deployment.
+insert into auth.users(id)
+values
+  ('c0ffee00-0000-4000-8000-000000000001'),
+  ('c0ffee00-0000-4000-8000-000000000002')
+on conflict (id) do nothing;
+
 insert into public.candidates(id, email, password_hash, full_name)
 values
   ('c0ffee00-0000-4000-8000-000000000001', 'coherence-candidate-a@example.invalid', 'synthetic-hash', 'Coherence Candidate A'),
