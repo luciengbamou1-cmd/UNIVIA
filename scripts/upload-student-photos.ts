@@ -14,8 +14,9 @@ import fs from "node:fs";
 
 const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const schoolId = process.env.STUDENT_PHOTO_SCHOOL_ID;
-const schoolIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// Supabase UUIDs are canonical lowercase; normalize before building the Storage key.
+const schoolId = process.env.STUDENT_PHOTO_SCHOOL_ID?.toLowerCase();
+const schoolIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 if (!supabaseUrl || !serviceRoleKey || !schoolId || !schoolIdPattern.test(schoolId)) {
   console.error("Missing or invalid SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY or STUDENT_PHOTO_SCHOOL_ID.");
