@@ -14,8 +14,9 @@ insert into auth.users (id) values
   ('90000000-0000-0000-0000-000000000004') -- registrar of school A
 on conflict (id) do nothing;
 
--- A draft rule: created by the API, therefore inactive until an authorised
--- institutional validation records rule_source/validated_at/validated_by.
+-- A draft rule seeded directly by this privileged SQL fixture. The application
+-- creates the same draft through its API; only institutional validation records
+-- rule_source/validated_at/validated_by.
 insert into public.academic_rules (
   id, school_id, program_id, curriculum_version_id, academic_year_id,
   allow_credit_compensation, compensation_threshold, max_compensated_credits,
