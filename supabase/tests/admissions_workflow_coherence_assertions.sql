@@ -27,12 +27,12 @@ values
    '11111111-1111-4111-8111-111111111111',
    'aaaaaaaa-0000-4000-8000-000000000002',
    'aaaaaaaa-0000-4000-8000-000000000003',
-   'Coherence A', 'C0A', 'Licence'),
+   'Coherence A', 'COA', 'Licence'),
   ('c0ffee00-0000-4000-8000-000000000005',
    '11111111-1111-4111-8111-111111111111',
    'aaaaaaaa-0000-4000-8000-000000000002',
    'aaaaaaaa-0000-4000-8000-000000000003',
-   'Coherence B', 'C0B', 'Licence')
+   'Coherence B', 'COB', 'Licence')
 on conflict (id) do nothing;
 
 insert into public.admission_programs(
