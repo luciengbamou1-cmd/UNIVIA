@@ -853,11 +853,20 @@ jobs:
       # here means the corrective migration is missing or regressed.
       - name: Verify the academic defects are detected before the corrective migration
         run: |
-          if psql -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/academic_structure_defects.sql 2>/dev/null; then
+          set +e
+          output=$(psql -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/academic_structure_defects.sql 2>&1)
+          result=$?
+          set -e
+          if [ "$result" -eq 0 ]; then
             echo "::error::academic_structure_defects passed on an uncorrected schema"
             exit 1
           fi
-          echo "Detection confirmed: the corrected schema no longer carries these defects."
+          if ! grep -Fq "DEFECT: no private.validate_academic_rule()" <<< "$output"; then
+            echo "::error::the pre-migration failure did not match the expected academic defect"
+            printf '%s\n' "$output"
+            exit 1
+          fi
+          echo "Expected baseline defect detected before applying the corrective migration."
 
       - name: Apply the academic model corrective migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261219000000_fix_academic_rules_and_identifiers.sql
