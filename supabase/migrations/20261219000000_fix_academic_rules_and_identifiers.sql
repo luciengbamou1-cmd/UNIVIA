@@ -96,15 +96,11 @@ begin
   end if;
 
   v_school_id := v_rule.school_id;
-  if not (select private.is_platform_admin())
-     and v_school_id is distinct from (select private.current_school_id()) then
+  if v_school_id is distinct from (select private.current_school_id()) then
     raise exception 'academic rule outside current school' using errcode = '42501';
   end if;
 
-  v_role := coalesce(
-    (select private.current_school_role()),
-    case when (select private.is_platform_admin()) then 'director' else 'unknown' end
-  );
+  v_role := coalesce((select private.current_school_role()), 'unknown');
   if v_role not in ('director', 'admin') then
     raise exception 'academic rule validation requires the institution' using errcode = '42501';
   end if;
@@ -145,6 +141,24 @@ $$;
 revoke all on function private.validate_academic_rule(uuid, text, uuid) from public, anon, authenticated;
 grant execute on function private.validate_academic_rule(uuid, text, uuid) to authenticated;
 
+-- PostgREST exposes the public schema; keep the implementation private and
+-- expose only this authenticated, tenant-checked entry point to the application.
+create or replace function public.validate_academic_rule(
+  p_rule_id uuid,
+  p_rule_source text,
+  p_correlation_id uuid default null
+)
+returns jsonb
+language sql
+security definer
+set search_path = ''
+as $$
+  select private.validate_academic_rule(p_rule_id, p_rule_source, p_correlation_id);
+$$;
+
+revoke all on function public.validate_academic_rule(uuid, text, uuid) from public, anon, authenticated;
+grant execute on function public.validate_academic_rule(uuid, text, uuid) to authenticated;
+
 -- A rule may be deactivated back to draft before it has produced any result;
 -- the validation metadata is then cleared so the rule cannot look validated.
 create or replace function private.deactivate_academic_rule(
@@ -172,12 +186,11 @@ begin
     raise exception 'academic rule not found' using errcode = 'P0002';
   end if;
 
-  if not (select private.is_platform_admin())
-     and v_rule.school_id is distinct from (select private.current_school_id()) then
+  if v_rule.school_id is distinct from (select private.current_school_id()) then
     raise exception 'academic rule outside current school' using errcode = '42501';
   end if;
 
-  if (select private.current_school_role()) not in ('director', 'admin') then
+  if coalesce((select private.current_school_role()), 'unknown') not in ('director', 'admin') then
     raise exception 'academic rule validation requires the institution' using errcode = '42501';
   end if;
 
@@ -187,7 +200,9 @@ begin
   from public.student_results
   where school_id = v_rule.school_id
     and program_id = v_rule.program_id
-    and academic_year_id = v_rule.academic_year_id;
+    and curriculum_version_id = v_rule.curriculum_version_id
+    and academic_year_id = v_rule.academic_year_id
+    and (v_rule.academic_period_id is null or academic_period_id = v_rule.academic_period_id);
 
   if v_results > 0 then
     raise exception 'an academic rule that produced results cannot be deactivated' using errcode = '22023';
@@ -244,6 +259,23 @@ begin
     and pg_get_constraintdef(oid) ~ 'administrative_enrollment_id.*revision';
   if v_constraint is not null then
     execute format('alter table public.student_results drop constraint %I', v_constraint);
+  end if;
+end $$;
+
+-- Existing NULL-scoped duplicates are possible under the old UNIQUE semantics.
+-- Never pick or delete an academic record automatically: stop with an explicit
+-- diagnostic so an institution can reconcile its history before this index lands.
+do $$
+begin
+  if exists (
+    select 1
+    from public.student_results
+    group by administrative_enrollment_id, academic_year_id,
+      academic_period_id, semester_id, revision
+    having count(*) > 1
+  ) then
+    raise exception 'academic_results_scope_revision_duplicates_require_manual_reconciliation'
+      using errcode = '23505';
   end if;
 end $$;
 
@@ -311,19 +343,18 @@ declare
   v_assigned bigint := 0;
   v_skipped bigint := 0;
   v_matricule text;
+  v_previous_marker text;
   rec record;
 begin
   if p_school_id is null then
     raise exception 'school is required' using errcode = '22023';
   end if;
 
-  if not (select private.is_platform_admin()) then
-    if (select private.current_school_id()) is distinct from p_school_id then
-      raise exception 'cross-tenant backfill is forbidden' using errcode = '42501';
-    end if;
-    if (select private.current_school_role()) not in ('director','admin') then
-      raise exception 'role cannot backfill matricules' using errcode = '42501';
-    end if;
+  if (select private.current_school_id()) is distinct from p_school_id then
+    raise exception 'cross-tenant backfill is forbidden' using errcode = '42501';
+  end if;
+  if coalesce((select private.current_school_role()), 'unknown') not in ('director','admin') then
+    raise exception 'role cannot backfill matricules' using errcode = '42501';
   end if;
 
   -- Reconcile with the matricules already assigned: never restart at 1 when
@@ -333,6 +364,26 @@ begin
   from public.students
   where school_id = p_school_id
     and matricule ~ '^UNV-[0-9]+$';
+
+  select next_value into v_next
+  from public.student_matricule_counters
+  where school_id = p_school_id;
+
+  select count(*) into v_pending
+  from public.students
+  where school_id = p_school_id and matricule is null;
+
+  if p_dry_run then
+    -- A dry run is read-only: do not create or lock the sequence counter.
+    v_next := greatest(coalesce(v_next, 1), coalesce(v_max_existing, 0) + 1);
+    return jsonb_build_object(
+      'dry_run', true,
+      'school_id', p_school_id,
+      'pending', v_pending,
+      'assigned', 0,
+      'next_value', v_next
+    );
+  end if;
 
   insert into public.student_matricule_counters (school_id, next_value)
   values (p_school_id, 1)
@@ -345,22 +396,7 @@ begin
 
   v_next := greatest(v_next, coalesce(v_max_existing, 0) + 1);
 
-  select count(*) into v_pending
-  from public.students
-  where school_id = p_school_id and matricule is null;
-
-  if p_dry_run then
-    -- The response shape is part of the contract of
-    -- `POST /api/schools/[slug]/students/matricules`.
-    return jsonb_build_object(
-      'dry_run', true,
-      'school_id', p_school_id,
-      'pending', v_pending,
-      'assigned', 0,
-      'next_value', v_next
-    );
-  end if;
-
+  v_previous_marker := current_setting('univia.matricule_backfill', true);
   perform set_config('univia.matricule_backfill', 'on', true);
 
   for rec in
@@ -389,6 +425,8 @@ begin
   update public.student_matricule_counters
   set next_value = v_next, updated_at = now()
   where school_id = p_school_id;
+
+  perform set_config('univia.matricule_backfill', coalesce(v_previous_marker, 'off'), true);
 
   return jsonb_build_object(
     'dry_run', false,
