@@ -275,12 +275,20 @@ test("official results stay out of reach for teachers", () => {
   // Results are institutional: a teacher may enter grades but never calculate,
   // validate or publish a result.
   const results = read("src/app/api/schools/[slug]/student-results/route.ts");
-  const calls = results.match(/authorizeAcademicRequest[A-Za-z]*/g) ?? [];
-  for (const call of calls) {
-    assert.doesNotMatch(call, /teacher_workspace/, "student-results must not admit teachers");
-    assert.doesNotMatch(call, /\["teacher"\]/, "student-results must not admit teachers");
+  const calls = [...results.matchAll(/authorizeAcademicRequest(?:Any)?\s*\(([^)]*)\)/g)]
+    .map((match) => match[1]);
+  assert.ok(calls.length >= 2, "GET and POST must authorize independently");
+  for (const args of calls) {
+    assert.doesNotMatch(args, /teacher_workspace|\bteacher\b/, "student-results must not admit teachers");
   }
-  assert.match(results, /authorizeAcademicRequest\(request, slug, "academic_write"\)/);
+  assert.ok(calls.some((args) => args.includes('"academic_write"')), "result writes require academic_write");
+});
+
+test("academic rules expose a tenant-scoped institutional validation action", () => {
+  const rules = read("src/app/api/schools/[slug]/academic-rules/route.ts");
+  assert.match(rules, /export async function PATCH/);
+  assert.match(rules, /access\.role !== "director" && access\.role !== "admin"/);
+  assert.match(rules, /rpc\("validate_academic_rule"/);
 });
 
 test("the previous result is looked up in the same scope as the one computed", () => {
@@ -310,7 +318,9 @@ test("all new academic API routes resolve the tenant from the session", () => {
 test("the corrective migration activates academic rules institutionally", () => {
   const fix = read("supabase/migrations/20261219000000_fix_academic_rules_and_identifiers.sql");
   assert.match(fix, /create or replace function private\.validate_academic_rule/);
+  assert.match(fix, /create or replace function public\.validate_academic_rule/);
   assert.match(fix, /if v_role not in \('director', 'admin'\) then/);
+  assert.doesNotMatch(fix, /case when \(select private\.is_platform_admin\(\)\) then 'director'/);
   assert.match(fix, /academic rule validation requires the institution/);
   assert.match(fix, /rule_source = v_source/);
   assert.match(fix, /validated_by = \(select auth\.uid\(\)\)/);
