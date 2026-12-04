@@ -29,6 +29,7 @@ returns uuid language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 
 create table public.schools (id uuid primary key);
+
 -- Tenancy tables required by the tenant isolation migrations
 -- (20261130011800_block_platform_dev_tenant_rls_bypass.sql and later).
 create table if not exists public.app_user_roles (
