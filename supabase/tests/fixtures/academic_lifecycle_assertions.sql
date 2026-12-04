@@ -4,14 +4,13 @@
 -- migrations and fixtures applied in order.
 --
 -- Proven here:
---   1. A draft academic rule can be validated institutionally, and only then
---      does `student-results` find it (`is_active = true`).
---   2. A teacher can enter a grade, but cannot validate or publish it, and
---      cannot publish a result at all.
---   3. One result per scope: a second concurrent calculation for the same scope
---      cannot create a duplicate revision (the NULL-period case included).
---   4. The matricule backfill reconciles with legacy `UNV-…` values instead of
---      aborting, and the matricule stays immutable without the backfill marker.
+--   1. A draft academic rule can be activated by an authenticated director after
+--      completeness and source checks; a teacher cannot validate a rule.
+--   2. Sequential inserts cannot create two results for one scope, including
+--      the NULL-period annual scope. This does not test concurrent API recovery.
+--   3. A validated result cannot be deleted.
+--   4. The matricule backfill reconciles with legacy `UNV-…` values; dry-run is
+--      read-only, and the matricule stays immutable without its marker.
 
 do $$
 declare
