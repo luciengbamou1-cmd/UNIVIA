@@ -28,12 +28,15 @@ Date : 2026-12-04
 | `npm test` | **376 tests, 376 pass, 0 fail** (312 sur `main` nu) |
 | `npm run build` | succès (`✓ Compiled successfully`) |
 | `.github/workflows/ci.yml` | YAML valide, 18 jobs, job `postgres-migrations` étendu |
+| CI : Build web, Lint, Type check, Unit tests, E2E, deps | succès |
+| CI PostgreSQL : `postgres-migrations` (migration + fixture ajoutés) | **succès sur PostgreSQL 17** |
+| CI PostgreSQL : `postgres-lmd-admissions-rls` | **échec préexistant sur `main`** (voir section 8) |
 
 **Non exécuté localement : les jobs PostgreSQL.** Aucun PostgreSQL ni Docker n'est
-disponible sur ce poste et `sudo` exige un mot de passe. Le job `postgres-migrations`
-applique donc la nouvelle migration `20261218000000_…` et le nouveau fixture
-`admissions_workflow_coherence_assertions.sql` en CI seulement ; aucun résultat
-PostgreSQL n'est revendiqué ici.
+disponible sur ce poste et `sudo` exige un mot de passe. Les deux premiers
+ajustements du fixture (contrainte `programs_code_check`, clé étrangère
+`application_events_actor_id`) ont été trouvés par la CI puis corrigés ; le job
+`postgres-migrations` est vert au HEAD final.
 
 ---
 
@@ -275,7 +278,27 @@ Aucune migration Production n'a été appliquée.
 
 ---
 
-## 6. Reporter sur les PR
+## 6. Échec CI préexistant, hors périmètre de cette branche
+
+Le job `PostgreSQL LMD and Admissions RLS integration test` échoue
+**également sur `main`** (HEAD `e2e5150`), avant toute modification de cette
+branche :
+
+```
+psql:supabase/migrations/20261130011800_block_platform_dev_tenant_rls_bypass.sql:37:
+ERROR:  relation "public.app_user_roles" does not exist
+```
+
+Le job applique `20261130011800_block_platform_dev_tenant_rls_bypass.sql` après
+`foundational_migrations_bootstrap.sql`, or cette migration attend une base déjà
+migrée (table `public.app_user_roles` créée par une migration antérieure, absente
+du bootstrap synthétique). Cela relève du périmètre sécurité (revue des bypass
+Super Admin / RLS) : signalé, **non corrigé ici** pour ne pas mélanger les
+périmètres.
+
+---
+
+## 7. Reporter sur les PR
 
 | Correctif | À reporter sur |
 | --- | --- |
@@ -285,7 +308,7 @@ Aucune migration Production n'a été appliquée.
 
 ---
 
-## 7. Issues
+## 8. Issues
 
 - **#320** (P1 workflow admission, audit, conversion) : 2.1, 2.2, 2.3, 2.4, 2.7, 2.8
   apportent une partie des transitions, événements et idempotence demandés.
