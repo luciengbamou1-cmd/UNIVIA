@@ -5,7 +5,8 @@
 UNIVIA sépare strictement l'identité plateforme et l'appartenance à un établissement.
 
 - **DEV / Super Admin plateforme** : rôle dans `app_user_roles` (`role = 'dev'`, actif). Il administre les métadonnées plateforme via les routes dédiées. Il n'est ni membre scolaire ni autorisé par défaut à lire ou modifier les dossiers, paiements, présences, fichiers ou autres données métier des établissements.
-- **Rôles scolaires** : `director`, `admin`, `accountant`, `registrar` et `teacher`, portés par un enregistrement `school_memberships` actif et unique. Le tenant est dérivé de ce membership, jamais d'un slug fourni par le client.
+- **Rôles scolaires** : `director`, `admin`, `accountant`, `registrar`, `teacher` et `admissions`, portés par un enregistrement `school_memberships` actif et unique. Le tenant est dérivé de ce membership, jamais d'un slug fourni par le client.
+- **Admissions / Scolarité** : `admissions` traite les candidatures et leurs pièces dans son établissement, sans accès académique ou financier général. `registrar` conserve les opérations académiques, sans accès aux candidatures. Les transitions d'instruction sont distinctes de la décision finale, réservée au `director` dans le code actuel ; cette délégation reste à valider avec chaque institution.
 - **API historiques** : `requireAdmin` admet les memberships actifs `director` et `admin` uniquement. Le mécanisme de compatibilité ancien n'est conservé que lorsque la table `school_memberships` est réellement absente ; une table présente sans membership entraîne un refus.
 - **Comptes suspendus ou sans membership** : aucun accès scolaire. Un compte plateforme DEV ne devient jamais implicitement un membre d'un établissement.
 - **Abonnement et permissions** : l'abonnement active un module ; il ne donne pas de permission individuelle. Le contrôle des entitlements reste distinct et est suivi dans #208 et #209.
@@ -63,7 +64,7 @@ Les endpoints `/api/admin/users`, `/api/admin/users/[id]`, `/api/admin/users/[id
 
 ## Limites métier qui restent à valider
 
-- Les capacités actuelles (`school_read`, `academic_write`, `finance_read`, `finance_write`, `teacher_workspace`) sont des regroupements et non des autorisations CRUD universelles.
+- Les capacités actuelles (`school_read`, `academic_write`, `finance_read`, `finance_write`, `teacher_workspace`, `admissions_read`, `admissions_write`) sont des regroupements et non des autorisations CRUD universelles.
 - Les différences précises entre `director` et `admin` doivent être décidées par action.
 - Les droits financiers doivent distinguer consultation, saisie, approbation, annulation, remboursement, rapprochement et export.
 - Le périmètre financier minimal visible par Scolarité n'est pas encore spécifié.

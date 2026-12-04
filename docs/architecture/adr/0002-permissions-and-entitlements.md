@@ -39,6 +39,8 @@ Le rôle décrit la responsabilité d'un membre dans un établissement. Le vocab
 
 Admissions, candidat, étudiant et parent/tuteur ne doivent pas être ajoutés arbitrairement aux rôles du personnel. Leurs identités, profils de portail et capacités seront définis avec leurs workflows. La délégation exacte au sein de l'établissement doit être validée avant d'étendre la matrice.
 
+L'ADR-0003 définit explicitement le rôle scolaire `admissions` et ses capacités de traitement des candidatures ; cette exception ne transforme ni les candidats ni les étudiants en memberships scolaires.
+
 Le rôle plateforme dev / Super Admin ne fait pas partie des rôles de membership scolaire.
 
 ### Permission / capacité

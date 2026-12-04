@@ -27,6 +27,14 @@ returns uuid language sql stable
 as $$ select null::uuid $$;
 
 create table public.schools (id uuid primary key);
+create table public.school_memberships (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id),
+  user_id uuid not null references auth.users(id),
+  role text not null check (role in ('director', 'admin', 'accountant', 'registrar', 'teacher')),
+  status text not null default 'active' check (status in ('active', 'suspended')),
+  unique (user_id)
+);
 create table public.teachers (
   id uuid primary key,
   school_id uuid not null,
