@@ -20,6 +20,20 @@ export async function authorizeAcademicRequest(
   slug: string,
   capability: SchoolCapability = "academic_read"
 ): Promise<AcademicAuthorization> {
+  return authorizeAcademicRequestAny(request, slug, [capability]);
+}
+
+/**
+ * Same contract as `authorizeAcademicRequest`, but accepting any one of several
+ * capabilities. Needed where a workflow legitimately spans two capability
+ * families (for example grade entry, open to academic staff and to teachers
+ * through their own workspace capability).
+ */
+export async function authorizeAcademicRequestAny(
+  request: NextRequest,
+  slug: string,
+  capabilities: readonly SchoolCapability[]
+): Promise<AcademicAuthorization> {
   const auth = await resolveSchoolAccess(
     requestAccessToken(request),
     slug,
@@ -28,7 +42,7 @@ export async function authorizeAcademicRequest(
   if (!auth.ok) {
     return { ok: false, response: NextResponse.json({ error: auth.error }, { status: auth.status }) };
   }
-  if (!roleCanAccess(auth.access.role, capability)) {
+  if (!capabilities.some((capability) => roleCanAccess(auth.access.role, capability))) {
     return { ok: false, response: NextResponse.json({ error: "permission_academique_requise" }, { status: 403 }) };
   }
   return { ok: true, access: auth.access };

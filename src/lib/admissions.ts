@@ -49,7 +49,7 @@ const CANDIDATE_TRANSITIONS: Partial<Record<ApplicationStatus, ApplicationStatus
 const ADMISSIONS_WRITE_TRANSITIONS: Partial<Record<ApplicationStatus, ApplicationStatus[]>> = {
   submitted: ["under_review", "additional_docs_requested", "withdrawn"],
   under_review: ["additional_docs_requested"],
-  additional_docs_requested: ["under_review", "withdrawn"],
+  additional_docs_requested: ["withdrawn"],
 };
 
 const ADMISSIONS_DECISION_TRANSITIONS: Partial<Record<ApplicationStatus, ApplicationStatus[]>> = {
@@ -63,8 +63,22 @@ const SCOLARITE_CONVERSION_TRANSITIONS: Partial<Record<ApplicationStatus, Applic
 
 export const DECISION_STATUSES: readonly ApplicationStatus[] = ["accepted", "rejected"];
 
+export const DECISION_REASON_MIN_LENGTH = 5;
+export const DECISION_REASON_MAX_LENGTH = 1000;
+
 export function isApplicationStatus(value: unknown): value is ApplicationStatus {
   return typeof value === "string" && (APPLICATION_STATUSES as readonly string[]).includes(value);
+}
+
+/**
+ * A decision is never implicit: an accepted or rejected application always
+ * carries a motive. Internal notes (`admin_notes`) are staff-only and must never
+ * be reused as the candidate-facing decision reason.
+ */
+export function isDecisionReason(value: unknown): value is string {
+  return typeof value === "string"
+    && value.trim().length >= DECISION_REASON_MIN_LENGTH
+    && value.trim().length <= DECISION_REASON_MAX_LENGTH;
 }
 
 /**
@@ -87,6 +101,16 @@ function includesStatus(
   to: ApplicationStatus
 ): boolean {
   return table[from]?.includes(to) ?? false;
+}
+
+/** True when moving to `to` is an official admission decision. */
+export function isDecisionTransition(from: ApplicationStatus, to: ApplicationStatus): boolean {
+  return includesStatus(ADMISSIONS_DECISION_TRANSITIONS, from, to);
+}
+
+/** True when moving to `to` is the Scolarité conversion of an accepted candidate. */
+export function isConversionTransition(from: ApplicationStatus, to: ApplicationStatus): boolean {
+  return includesStatus(SCOLARITE_CONVERSION_TRANSITIONS, from, to);
 }
 
 /**

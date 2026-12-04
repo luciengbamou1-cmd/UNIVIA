@@ -255,6 +255,39 @@ export type GradeAverage =
   | { ok: false; error: "aucune_note" | "note_invalide" | "bareme_invalide" | "note_hors_bareme" };
 
 /**
+ * Effective weight of one assessment component: the coefficient, optionally
+ * scaled by a percentage weight. A component with an explicit weight of 0 (or a
+ * negative one) carries no weight at all and must never fall back to its raw
+ * coefficient, otherwise a "not counted" component would still move the average.
+ */
+export function componentWeight(coefficient: number, weight?: number | null): number {
+  const base = Number.isFinite(coefficient) && coefficient > 0 ? coefficient : 0;
+  if (weight === undefined || weight === null) return base;
+  if (!Number.isFinite(weight) || weight < 0) return 0;
+  return base * (weight / 100);
+}
+
+/**
+ * Plain weighted average of a grade group on the 20-point scale, or null when
+ * the group carries no usable weight. Used both for the overall average and for
+ * per-unit validation so both always apply the exact same rule.
+ */
+export function averageOfGrades(grades: readonly GradeInput[]): number | null {
+  let weighted = 0;
+  let totalWeight = 0;
+  for (const grade of grades) {
+    if (!Number.isFinite(grade.score) || !Number.isFinite(grade.maxScore) || grade.maxScore <= 0) continue;
+    if (grade.score < 0 || grade.score > grade.maxScore) continue;
+    const weight = componentWeight(grade.coefficient, grade.weight);
+    if (weight <= 0) continue;
+    weighted += (grade.score / grade.maxScore) * 20 * weight;
+    totalWeight += weight;
+  }
+  if (totalWeight <= 0) return null;
+  return Math.round((weighted / totalWeight) * 100) / 100;
+}
+
+/**
  * Compute a weighted average on a 20-point scale from explicit coefficients.
  * No grade is invented: an empty list or a zero weight is an error.
  */
@@ -266,11 +299,7 @@ export function computeWeightedAverage(grades: readonly GradeInput[]): GradeAver
     if (!Number.isFinite(grade.score) || grade.score < 0) return { ok: false, error: "note_invalide" };
     if (!Number.isFinite(grade.maxScore) || grade.maxScore <= 0) return { ok: false, error: "bareme_invalide" };
     if (grade.score > grade.maxScore) return { ok: false, error: "note_hors_bareme" };
-    const base = Number.isFinite(grade.coefficient) && grade.coefficient > 0 ? grade.coefficient : 0;
-    const weightFactor = grade.weight === undefined || grade.weight === null
-      ? 1
-      : (Number.isFinite(grade.weight) && grade.weight > 0 ? grade.weight / 100 : 0);
-    const weight = base * weightFactor || base;
+    const weight = componentWeight(grade.coefficient, grade.weight);
     if (weight <= 0) continue;
     weighted += (grade.score / grade.maxScore) * 20 * weight;
     totalWeight += weight;

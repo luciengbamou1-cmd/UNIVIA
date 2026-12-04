@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { applyRateLimit } from "@/lib/rate-limit";
 import {
   authorizeAcademicRequest,
+  authorizeAcademicRequestAny,
   readObjectBody,
   tenantJson,
   UUID_PATTERN,
@@ -42,10 +43,11 @@ export async function GET(request: NextRequest, context: Context) {
 
 export async function POST(request: NextRequest, context: Context) {
   const { slug } = await context.params;
-  const auth = await authorizeAcademicRequest(request, slug, "academic_read");
+  // Grade entry belongs to academic staff and to teachers through their own
+  // workspace capability; validation and publication stay restricted below.
+  const auth = await authorizeAcademicRequestAny(request, slug, ["academic_read", "teacher_workspace"]);
   if (!auth.ok) return auth.response;
   const { access } = auth;
-  // Teachers may enter grades; validation and publication remain restricted.
   if (access.role !== "teacher" && access.role !== "director" && access.role !== "admin" && access.role !== "registrar") {
     return tenantJson(access, { error: "permission_academique_requise" }, { status: 403 });
   }

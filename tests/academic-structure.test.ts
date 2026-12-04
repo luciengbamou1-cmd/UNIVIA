@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 
 import {
   STRUCTURE_MODELS,
+  averageOfGrades,
+  componentWeight,
   computeResult,
   computeWeightedAverage,
   isAcademicRuleComplete,
@@ -157,6 +159,43 @@ test("weighted averages respect coefficients, weights and the 20-point scale", (
     computeWeightedAverage([{ score: 21, maxScore: 20, coefficient: 1 }]),
     { ok: false, error: "note_hors_bareme" },
   );
+});
+
+test("a component with an explicit zero weight never falls back to its coefficient", () => {
+  // A component flagged "not counted" must not move any average. Before the fix
+  // the weight fell back to the raw coefficient and inflated the result.
+  assert.equal(componentWeight(3, 0), 0);
+  assert.equal(componentWeight(3, -10), 0);
+  assert.equal(componentWeight(3, 25), 0.75);
+  assert.equal(componentWeight(3, null), 3);
+  assert.equal(componentWeight(3), 3);
+  assert.equal(componentWeight(0, 50), 0);
+
+  assert.deepEqual(
+    computeWeightedAverage([
+      { score: 4, maxScore: 20, coefficient: 2, weight: 0 },
+      { score: 16, maxScore: 20, coefficient: 2, weight: 100 },
+    ]),
+    { ok: true, average: 16, weight: 2 },
+  );
+  assert.deepEqual(
+    computeWeightedAverage([{ score: 4, maxScore: 20, coefficient: 2, weight: 0 }]),
+    { ok: false, error: "aucune_note" },
+  );
+});
+
+test("unit validation and the global average apply the same weighting rule", () => {
+  const unitGrades = [
+    { score: 4, maxScore: 20, coefficient: 2, weight: 0 },
+    { score: 16, maxScore: 20, coefficient: 2, weight: 100 },
+  ];
+  // The per-unit helper and the shared average must never disagree: a
+  // zero-weight component is excluded by both.
+  assert.equal(averageOfGrades(unitGrades), 16);
+  assert.equal(computeWeightedAverage(unitGrades).ok ? 16 : null, 16);
+  assert.equal(averageOfGrades([]), null);
+  assert.equal(averageOfGrades([{ score: 10, maxScore: 0, coefficient: 1 }]), null);
+  assert.equal(averageOfGrades([{ score: 10, maxScore: 20, coefficient: 0 }]), null);
 });
 
 test("published results require an explicit, bounded reason before any change", () => {

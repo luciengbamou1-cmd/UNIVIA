@@ -8,7 +8,10 @@ import {
   canTransitionApplication,
   firstRelation,
   isApplicationStatus,
+  isConversionTransition,
+  isDecisionReason,
   isDecisionStatus,
+  isDecisionTransition,
   missingRequiredDocuments,
   normalizeRequiredDocuments,
   notificationForStatus,
@@ -51,6 +54,7 @@ test("admissions officers instruct files but cannot make the official decision",
     assert.equal(canTransitionApplication("admissions", from, "accepted"), false);
     assert.equal(canTransitionApplication("admissions", from, "rejected"), false);
   }
+  // A conversion is Scolarité work, never an admissions action.
   assert.equal(canTransitionApplication("admissions", "accepted", "converted"), false);
 });
 
@@ -80,9 +84,30 @@ test("only academic staff can perform the controlled admission-to-student conver
 test("allowedTransitions matches the capability matrix instead of a hard-coded UI table", () => {
   assert.deepEqual(allowedTransitions("candidate", "draft"), ["submitted", "withdrawn"]);
   assert.deepEqual(allowedTransitions("admissions", "under_review"), ["additional_docs_requested"]);
-  assert.deepEqual(allowedTransitions("admissions", "additional_docs_requested"), ["under_review", "withdrawn"]);
+  assert.deepEqual(allowedTransitions("admissions", "additional_docs_requested"), ["withdrawn"]);
   assert.deepEqual(allowedTransitions("director", "under_review"), ["additional_docs_requested", "accepted", "rejected"]);
   assert.deepEqual(allowedTransitions("registrar", "accepted"), ["converted"]);
+});
+
+test("the domain state machine stays the single source of truth for the database guard", () => {
+  assert.equal(isDecisionTransition("under_review", "accepted"), true);
+  assert.equal(isDecisionTransition("submitted", "accepted"), false);
+  assert.equal(isConversionTransition("accepted", "converted"), true);
+  assert.equal(isConversionTransition("draft", "converted"), false);
+  // A conversion is Scolarité work, never an admissions action.
+  assert.equal(canTransitionApplication("admissions", "accepted", "converted"), false);
+
+  // A decision always needs a candidate-facing motive, never an internal note.
+  assert.equal(isDecisionReason("Dossier complet, pièces vérifiées."), true);
+  assert.equal(isDecisionReason("ok"), false);
+  assert.equal(isDecisionReason("   "), false);
+  assert.equal(isDecisionReason("x".repeat(1001)), false);
+  assert.equal(isDecisionReason(null), false);
+
+  // The trigger refuses to move a file back into review once additional
+  // documents were requested: the candidate re-submits instead.
+  assert.equal(canTransitionApplication("admissions", "additional_docs_requested", "under_review"), false);
+  assert.equal(canTransitionApplication("admissions", "additional_docs_requested", "withdrawn"), true);
 });
 
 test("role capabilities keep admissions, scolarity and decision authority separate", () => {
@@ -270,6 +295,14 @@ test("staff workflow routes call the audited RPCs and never accept a school from
   assert.match(detail, /crypto\.randomUUID\(\)/);
   assert.match(detail, /\.eq\("school_id", guard\.access\.school\.id\)/);
   assert.doesNotMatch(detail, /status:\s*body\.(accepted|rejected)/);
+  // The transition RPC must run with the caller's own JWT: a service-role call
+  // has no auth.uid() and the RPC rejects it outright.
+  assert.match(detail, /guard\.access\.supabase\.rpc\(\s*"transition_application"/);
+  assert.doesNotMatch(detail, /createSupabaseAdmin/);
+  assert.doesNotMatch(detail, /p_reason:\s*adminNotes/);
+  // A decision is never implicit and never reuses the internal staff note.
+  assert.match(detail, /motif_decision_requis/);
+  assert.match(detail, /decision_reason/);
 
   const conversion = read("src/app/api/schools/[slug]/admissions/applications/[id]/convert/route.ts");
   assert.match(conversion, /roleCanAccess\(access\.role, "academic_write"\)/);
@@ -279,6 +312,48 @@ test("staff workflow routes call the audited RPCs and never accept a school from
   const verify = read("src/app/api/schools/[slug]/admissions/documents/[id]/route.ts");
   assert.match(verify, /verify_application_document/);
   assert.match(verify, /applications\.school_id/);
+});
+
+test("the admissions workspace asks for the decision motive before accepting or refusing", () => {
+  const workspace = read("src/components/schools/AdmissionsWorkspace.tsx");
+  assert.match(workspace, /isDecisionStatus\(status\)\s*&&\s*decisionReason\.trim\(\)\.length\s*<\s*DECISION_REASON_MIN_LENGTH/);
+  assert.match(workspace, /decision_reason/);
+  assert.match(workspace, /disabled=\{busy \|\| \(isDecisionStatus\(status\) && decisionReasonMissing\)\}/);
+});
+
+test("candidate submission is a server-owned transition, not a client timestamp", () => {
+  const source = read("src/app/api/admissions/candidates/me/applications/[id]/route.ts");
+  assert.match(source, /rpc\(\s*"submit_candidate_application"/);
+  // The application_status transition trigger rejects any candidate write to an
+  // institutional field, including submitted_at.
+  assert.doesNotMatch(source, /submitted_at:\s*new Date\(\)\.toISOString\(\)/);
+  assert.match(source, /seul_brouillon_soumittable/);
+
+  const migration = read("supabase/migrations/20261218000000_fix_admissions_workflow_coherence.sql");
+  assert.match(migration, /create or replace function public\.submit_candidate_application/);
+  assert.match(migration, /submitted_at = now\(\)/);
+  assert.match(migration, /candidates cannot change institutional fields/);
+
+  // The candidate-facing detail exposes the official motive, never the notes.
+  const getHandler = source.slice(0, source.indexOf("export async function PATCH"));
+  assert.match(getHandler, /decision_reason/);
+  assert.doesNotMatch(getHandler, /admin_notes/);
+});
+
+test("an official decision stays reserved to the director everywhere", () => {
+  const workflow = read("supabase/migrations/20261211000000_admissions_workflow.sql");
+  assert.match(workflow, /only the director may decide an application/);
+  const coherence = read("supabase/migrations/20261218000000_fix_admissions_workflow_coherence.sql");
+  assert.match(coherence, /only the institutional authority may decide/);
+  assert.match(coherence, /v_role <> 'director'/);
+  assert.doesNotMatch(coherence, /v_role not in \('director', 'admin'\)/);
+});
+
+test("the coherence migration is applied and asserted by CI", () => {
+  const ci = read(".github/workflows/ci.yml");
+  assert.match(ci, /20261218000000_fix_admissions_workflow_coherence\.sql/);
+  assert.match(ci, /admissions_workflow_coherence_assertions\.sql/);
+  assert.ok(ci.includes("postgres-migrations"), "the migration job must exist");
 });
 
 test("candidate withdrawal preserves the audit trail instead of deleting the application", () => {

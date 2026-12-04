@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { applyRateLimit } from "@/lib/rate-limit";
 import {
+  averageOfGrades,
   computeResult,
   isAcademicRuleComplete,
   isResultStatus,
@@ -274,13 +275,10 @@ export async function POST(request: NextRequest, context: Context) {
   const mandatoryUnitsValidated = mandatoryUnits.every(([unitId]) => {
     const unitGrades = gradesByUnit.get(unitId);
     if (!unitGrades?.length) return false;
-    const totalWeight = unitGrades.reduce((sum, grade) => sum + (grade.weight ? grade.coefficient * (grade.weight / 100) : grade.coefficient), 0);
-    if (totalWeight <= 0) return false;
-    const average = unitGrades.reduce((sum, grade) => {
-      const weight = grade.weight ? grade.coefficient * (grade.weight / 100) : grade.coefficient;
-      return sum + (grade.score / grade.maxScore) * 20 * weight;
-    }, 0) / totalWeight;
-    return average >= rules.ue_validation_threshold;
+    // Same weighting rule as the overall average: a shared helper keeps the two
+    // computations from drifting apart.
+    const average = averageOfGrades(unitGrades);
+    return average !== null && average >= rules.ue_validation_threshold;
   });
 
   const computed = computeResult({
@@ -293,10 +291,22 @@ export async function POST(request: NextRequest, context: Context) {
     return tenantJson(access, { error: computed.error }, { status: 422 });
   }
 
-  const { data: existingResults, error: existingError } = await access.supabase.from("student_results")
-    .select("id,revision,status").eq("school_id", access.school.id)
+  // A result belongs to one administrative enrollment and one academic period.
+  // Scoping the previous revision to the same period prevents a semester 2
+  // calculation from superseding (or locking on) the semester 1 result.
+  let existingQuery = access.supabase.from("student_results")
+    .select("id,revision,status")
+    .eq("school_id", access.school.id)
     .eq("administrative_enrollment_id", enrollmentId)
-    .eq("academic_year_id", enrollment.academic_year_id)
+    .eq("academic_year_id", enrollment.academic_year_id);
+  existingQuery = periodId === null
+    ? existingQuery.is("academic_period_id", null)
+    : existingQuery.eq("academic_period_id", periodId);
+  existingQuery = semesterId === null
+    ? existingQuery.is("semester_id", null)
+    : existingQuery.eq("semester_id", semesterId);
+
+  const { data: existingResults, error: existingError } = await existingQuery
     .order("revision", { ascending: false }).limit(1);
   if (existingError) return tenantJson(access, { error: "erreur_base" }, { status: 500 });
   const previous = existingResults?.[0];
