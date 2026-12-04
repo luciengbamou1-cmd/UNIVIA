@@ -34,6 +34,7 @@ declare
   v_is_active boolean;
   v_rows bigint;
   v_error text;
+  v_constraint_name text;
   v_student public.students%rowtype;
 begin
   -- =========================================================================
@@ -69,6 +70,7 @@ begin
   v_result := private.validate_academic_rule(rule_id, 'conseil scientifique de l etablissement', gen_random_uuid());
 
   if (v_result ->> 'is_active')::boolean is not true
+     or v_result ->> 'rule_source' is null
      or length(v_result ->> 'rule_source') < 3
      or (v_result ->> 'validated_by')::uuid is distinct from director
      or v_result ->> 'validated_at' is null then
@@ -92,11 +94,8 @@ begin
   begin
     perform private.validate_academic_rule(rule_id, 'ab', gen_random_uuid());
     raise exception 'REFUSED_SHORT_SOURCE' using errcode = 'P0001';
-  exception when others then
-    get stacked diagnostics v_error = message_text;
-    if v_error like 'REFUSED_SHORT_SOURCE%' then
-      raise exception 'a 2-character rule source was accepted';
-    end if;
+  exception when sqlstate '22023' then
+    null;
   end;
 
   -- =========================================================================
@@ -123,10 +122,10 @@ begin
       '52000000-0000-0000-0000-000000000001', null, null, 'calculated', 11, 1
     );
     raise exception 'REFUSED_DUPLICATE_ANNUAL' using errcode = 'P0001';
-  exception when others then
-    get stacked diagnostics v_error = message_text;
-    if v_error like 'REFUSED_DUPLICATE_ANNUAL%' then
-      raise exception 'two annual results with the same revision were accepted';
+  exception when unique_violation then
+    get stacked diagnostics v_constraint_name = constraint_name;
+    if v_constraint_name is distinct from 'student_results_scope_revision_uidx' then
+      raise exception 'duplicate annual result failed on unexpected constraint: %', v_constraint_name;
     end if;
   end;
 
@@ -203,17 +202,31 @@ begin
     ('20000000-0000-0000-0000-000000000008', legacy_school, 'Legacy C3', null, 'QR-C3');
   alter table public.students enable trigger students_assign_identifiers;
 
-  insert into public.student_matricule_counters (school_id, next_value) values (legacy_school, 1)
-  on conflict (school_id) do update set next_value = 1;
+  -- A fresh NULL matricule must not be writable when no backfill marker exists.
+  perform set_config('univia.matricule_backfill', 'off', true);
+  begin
+    update public.students set matricule = 'UNV-999999' where id = legacy_student_d;
+    raise exception 'REFUSED_NULL_MATRICULE_WITHOUT_MARKER' using errcode = 'P0001';
+  exception when sqlstate '22023' then
+    null;
+  end;
 
-  -- The dry run must report the pending row and the reconciled next value.
+  -- The dry run must report the pending row and the reconciled next value,
+  -- without inserting a counter row as a side effect.
   v_result := private.backfill_student_matricules(legacy_school, true);
+  if exists (select 1 from public.student_matricule_counters where school_id = legacy_school) then
+    raise exception 'dry run wrote a student matricule counter';
+  end if;
   if coalesce((v_result ->> 'pending')::int, -1) <> 1 then
     raise exception 'dry run must report 1 pending row, got %', v_result;
   end if;
   if coalesce((v_result ->> 'next_value')::bigint, 0) < 3 then
     raise exception 'dry run must restart above the highest legacy matricule, got %', v_result;
   end if;
+
+  insert into public.student_matricule_counters (school_id, next_value)
+  values (legacy_school, 1)
+  on conflict (school_id) do update set next_value = 1;
 
   v_result := private.backfill_student_matricules(legacy_school, false);
   if coalesce((v_result ->> 'assigned')::int, -1) <> 1 then
