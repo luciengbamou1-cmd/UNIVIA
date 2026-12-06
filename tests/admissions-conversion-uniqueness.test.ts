@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const migration = read(
-  "supabase/migrations/20261205000000_harden_admissions_conversion_uniqueness.sql"
+  "supabase/migrations/20261225000002_harden_admissions_conversion_uniqueness.sql"
 );
 
 test("la conversion lie le dossier etudiant a sa candidature d'origine", () => {
@@ -30,6 +30,17 @@ test("le RPC de conversion est idempotent entre candidatures d'un meme candidat"
   // Gestion propre d'une insertion concurrente sur l'unicite candidat.
   assert.match(migration, /exception when unique_violation then/);
   assert.match(migration, /retourne le dossier existant/);
+});
+
+test("la conversion reste scopee au tenant sans bypass Super Admin", () => {
+  assert.doesNotMatch(migration, /private\.is_platform_admin/);
+  assert.match(migration, /application outside current school/);
+  assert.match(migration, /current_school_id/);
+});
+
+test("l'etat accepte, la decision et les pieces sont valides avant l'idempotence inter-candidatures", () => {
+  assert.ok(migration.indexOf("only an accepted application can be converted") < migration.indexOf("s.candidate_id = v_application.candidate_id"));
+  assert.ok(migration.indexOf("required document not verified") < migration.indexOf("s.candidate_id = v_application.candidate_id"));
 });
 
 test("la conversion reste reservee a la scolarite et a un candidat accepte", () => {
