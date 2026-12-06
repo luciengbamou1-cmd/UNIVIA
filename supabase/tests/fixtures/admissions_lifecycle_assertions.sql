@@ -27,6 +27,7 @@ declare
   v_rows bigint;
   v_student_id uuid;
   v_second_student_id uuid;
+  v_student_candidate_id uuid;
   v_matricule text;
   v_result jsonb;
   v_events int;
@@ -228,6 +229,16 @@ begin
 
   if v_student_id is null or v_matricule is null then
     raise exception 'conversion did not return a student and a matricule';
+  end if;
+
+  select candidate_id into v_student_candidate_id
+  from public.students
+  where id = v_student_id
+    and school_id = '11111111-1111-4111-8111-111111111111';
+
+  if v_student_candidate_id is distinct from candidate_id then
+    raise exception 'converted student candidate link is incorrect: expected %, got %',
+      candidate_id, v_student_candidate_id;
   end if;
 
   -- Idempotence: a repeated call returns the same student and matricule,
