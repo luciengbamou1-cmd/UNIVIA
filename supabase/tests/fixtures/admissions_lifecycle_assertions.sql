@@ -28,6 +28,8 @@ declare
   v_student_id uuid;
   v_second_student_id uuid;
   v_student_candidate_id uuid;
+  v_second_application_candidate_id uuid;
+  v_primary_application_student_id uuid;
   v_matricule text;
   v_result jsonb;
   v_events int;
@@ -252,6 +254,36 @@ begin
 
   if (select count(*) from public.students) <> 1 then
     raise exception 'repeated conversion created % students', (select count(*) from public.students);
+  end if;
+
+  -- Verify both durable relationships before exercising cross-application idempotence.
+  select converted_student_id
+    into v_primary_application_student_id
+  from public.applications
+  where id = admissions_lifecycle_app_id;
+  if v_primary_application_student_id is distinct from v_student_id then
+    raise exception 'primary application mapping mismatch: expected %, got %',
+      v_student_id, v_primary_application_student_id;
+  end if;
+
+  select candidate_id
+    into v_second_application_candidate_id
+  from public.applications
+  where id = 'dddddddd-0000-4000-8000-00000000000d';
+  if v_second_application_candidate_id is distinct from candidate_id then
+    raise exception 'second application candidate mismatch: expected %, got %',
+      candidate_id, v_second_application_candidate_id;
+  end if;
+
+  if not exists (
+    select 1
+    from public.students s
+    where s.school_id = '11111111-1111-4111-8111-111111111111'
+      and s.candidate_id = v_second_application_candidate_id
+      and s.id = v_student_id
+  ) then
+    raise exception 'second application cannot resolve the existing student: app candidate %, first student %',
+      v_second_application_candidate_id, v_student_id;
   end if;
 
   -- Unicite par candidat: une deuxieme candidature du meme candidat dans le
