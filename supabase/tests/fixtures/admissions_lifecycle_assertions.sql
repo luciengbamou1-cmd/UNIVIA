@@ -20,6 +20,7 @@ declare
   foreign_id     constant uuid := 'aaaaaaaa-0000-4000-8000-000000000006';
   class_id       constant uuid := 'cccccccc-0000-4000-8000-00000000000c';
   curriculum_id  constant uuid := 'aaaaaaaa-0000-4000-8000-000000000005';
+  second_curriculum_id constant uuid := 'dddddddd-0000-4000-8000-000000000005';
 
   v_status text;
   v_submitted_at timestamptz;
@@ -245,7 +246,7 @@ begin
   -- Unicite par candidat: une deuxieme candidature du meme candidat dans le
   -- meme etablissement retourne le meme dossier etudiant, sans doublon.
   v_result := public.convert_application_to_student(
-    'dddddddd-0000-4000-8000-00000000000d', class_id, curriculum_id, gen_random_uuid()
+    'dddddddd-0000-4000-8000-00000000000d', class_id, second_curriculum_id, gen_random_uuid()
   );
   v_second_student_id := (v_result ->> 'student_id')::uuid;
   if v_second_student_id is distinct from v_student_id
