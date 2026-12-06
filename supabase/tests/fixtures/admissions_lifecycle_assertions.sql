@@ -429,10 +429,11 @@ begin
     raise exception 'cross-candidate application is readable';
   end if;
 
-  -- Candidate 1 must see their own two applications (school A + school B).
+  -- Candidate 1 must see all three of their own applications:
+  -- two in school A (including the second accepted application) and one in school B.
   select count(*) into v_count from public.applications where candidate_id = candidate_one;
-  if v_count <> 2 then
-    raise exception 'candidate 1 sees % of their applications instead of 2', v_count;
+  if v_count <> 3 then
+    raise exception 'candidate 1 sees % of their applications instead of 3', v_count;
   end if;
 
   -- A foreign update touches zero rows and cannot change the row.
