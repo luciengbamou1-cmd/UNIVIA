@@ -186,24 +186,10 @@ begin
   end if;
 
   if v_existing_student_id is not null then
-    select e.id into v_existing_enrollment_id
-    from public.administrative_enrollments e
-    where e.student_id = v_existing_student_id
-      and e.school_id = v_application.school_id
-    order by e.enrolled_at asc limit 1;
-    update public.applications
-    set status = 'converted',
-        converted_student_id = v_existing_student_id,
-        converted_at = now(),
-        updated_at = now()
-    where id = v_application.id;
-    return jsonb_build_object(
-      'application_id', v_application.id,
-      'student_id', v_existing_student_id,
-      'matricule', v_existing_matricule,
-      'administrative_enrollment_id', v_existing_enrollment_id,
-      'idempotent', true
-    );
+    -- A different accepted application for this candidate is not a retry of
+    -- the original conversion. Keep the unique applications.converted_student_id
+    -- invariant and refuse the second conversion without mutating its decision.
+    raise exception 'candidate already converted in this school' using errcode = '23505';
   end if;
 
   v_names := regexp_match(v_candidate.full_name, '^(.*\S)\s+(\S+)$');
@@ -236,24 +222,10 @@ begin
     if v_student_id is null then
       raise;
     end if;
-    select e.id into v_existing_enrollment_id
-    from public.administrative_enrollments e
-    where e.student_id = v_student_id
-      and e.school_id = v_application.school_id
-    order by e.enrolled_at asc limit 1;
-    update public.applications
-    set status = 'converted',
-        converted_student_id = v_student_id,
-        converted_at = now(),
-        updated_at = now()
-    where id = v_application.id;
-    return jsonb_build_object(
-      'application_id', v_application.id,
-      'student_id', v_student_id,
-      'matricule', v_matricule,
-      'administrative_enrollment_id', v_existing_enrollment_id,
-      'idempotent', true
-    );
+    -- A concurrent conversion of another application for the same candidate
+    -- won the unique candidate index. Do not attach two applications to one
+    -- enrollment or violate applications_converted_student_uidx.
+    raise exception 'candidate already converted in this school' using errcode = '23505';
   end;
 
   v_enrollment_number := 'ADM-' ||
