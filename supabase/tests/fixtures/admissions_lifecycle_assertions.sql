@@ -284,10 +284,16 @@ begin
     'dddddddd-0000-4000-8000-00000000000d', class_id, second_curriculum_id, gen_random_uuid()
   );
   v_second_student_id := (v_result ->> 'student_id')::uuid;
-  if v_second_student_id is distinct from v_student_id
-     or v_result ->> 'matricule' is distinct from v_matricule
-     or (v_result ->> 'idempotent')::boolean is not true then
-    raise exception 'cross-candidate conversion is not idempotent: %', v_result;
+  if v_second_student_id is distinct from v_student_id then
+    raise exception 'second application created another student: expected %, got %, result %',
+      v_student_id, v_second_student_id, v_result;
+  end if;
+  if v_result ->> 'matricule' is distinct from v_matricule then
+    raise exception 'second application changed permanent matricule: expected %, got %, result %',
+      v_matricule, v_result ->> 'matricule', v_result;
+  end if;
+  if (v_result ->> 'idempotent')::boolean is not true then
+    raise exception 'second application must reuse the existing candidate student: %', v_result;
   end if;
 
   if (select count(*) from public.students) <> 1 then
