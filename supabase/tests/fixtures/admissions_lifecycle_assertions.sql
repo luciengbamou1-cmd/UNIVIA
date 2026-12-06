@@ -266,9 +266,9 @@ begin
       v_student_id, v_primary_application_student_id;
   end if;
 
-  select candidate_id
+  select a.candidate_id
     into v_second_application_candidate_id
-  from public.applications
+  from public.applications a
   where id = 'dddddddd-0000-4000-8000-00000000000d';
   if v_second_application_candidate_id is distinct from candidate_id then
     raise exception 'second application candidate mismatch: expected %, got %',
