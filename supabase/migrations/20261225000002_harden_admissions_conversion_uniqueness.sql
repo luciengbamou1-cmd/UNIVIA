@@ -68,6 +68,7 @@ declare
   v_existing_student_id uuid;
   v_existing_matricule text;
   v_existing_enrollment_id uuid;
+  v_existing_candidate_student_id uuid;
   v_constraint_name text;
 begin
   if auth.uid() is null then
@@ -166,6 +167,24 @@ begin
     and s.candidate_id is not null
   limit 1;
 
+  -- The application conversion link is the durable source of truth for
+  -- already converted legacy records whose student.candidate_id was not set.
+  if v_existing_student_id is null then
+    select s.id, s.matricule
+      into v_existing_candidate_student_id, v_existing_matricule
+    from public.applications a
+    join public.students s on s.id = a.converted_student_id
+    where a.school_id = v_application.school_id
+      and a.candidate_id = v_application.candidate_id
+      and a.id <> v_application.id
+      and a.converted_student_id is not null
+      and a.status = 'converted'
+    order by a.converted_at asc nulls last, a.created_at asc
+    limit 1;
+
+    v_existing_student_id := v_existing_candidate_student_id;
+  end if;
+
   if v_existing_student_id is not null then
     select e.id into v_existing_enrollment_id
     from public.administrative_enrollments e
@@ -200,7 +219,7 @@ begin
       v_candidate.email,
       v_candidate.phone,
       coalesce(v_school.is_demo, false),
-      v_candidate.id
+      v_application.candidate_id
     )
     returning id, matricule into v_student_id, v_matricule;
   exception when unique_violation then
