@@ -9,7 +9,7 @@ const migration = read(
 
 test("la conversion lie le dossier etudiant a sa candidature d'origine", () => {
   assert.match(migration, /alter table public\.students[\s\S]*?add column if not exists candidate_id/);
-  assert.match(migration, /references public\.candidates\(id\) on delete restrict/);
+  assert.match(migration, /references public\.candidates\(id\)\s+on delete restrict/);
 });
 
 test("un candidat ne peut etre converti qu'une fois par etablissement", () => {
