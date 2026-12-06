@@ -20,11 +20,16 @@ declare
   foreign_id     constant uuid := 'aaaaaaaa-0000-4000-8000-000000000006';
   class_id       constant uuid := 'cccccccc-0000-4000-8000-00000000000c';
   curriculum_id  constant uuid := 'aaaaaaaa-0000-4000-8000-000000000005';
+  second_curriculum_id constant uuid := 'dddddddd-0000-4000-8000-000000000005';
 
   v_status text;
   v_submitted_at timestamptz;
   v_rows bigint;
   v_student_id uuid;
+  v_second_student_id uuid;
+  v_student_candidate_id uuid;
+  v_second_application_candidate_id uuid;
+  v_primary_application_student_id uuid;
   v_matricule text;
   v_result jsonb;
   v_events int;
@@ -228,6 +233,16 @@ begin
     raise exception 'conversion did not return a student and a matricule';
   end if;
 
+  select s.candidate_id into v_student_candidate_id
+  from public.students s
+  where s.id = v_student_id
+    and s.school_id = '11111111-1111-4111-8111-111111111111';
+
+  if v_student_candidate_id is distinct from candidate_id then
+    raise exception 'converted student candidate link is incorrect: expected %, got %',
+      candidate_id, v_student_candidate_id;
+  end if;
+
   -- Idempotence: a repeated call returns the same student and matricule,
   -- and creates no second student row.
   v_result := public.convert_application_to_student(admissions_lifecycle_app_id, class_id, curriculum_id, gen_random_uuid());
@@ -239,6 +254,51 @@ begin
 
   if (select count(*) from public.students) <> 1 then
     raise exception 'repeated conversion created % students', (select count(*) from public.students);
+  end if;
+
+  -- Verify both durable relationships before exercising cross-application idempotence.
+  select converted_student_id
+    into v_primary_application_student_id
+  from public.applications
+  where id = admissions_lifecycle_app_id;
+  if v_primary_application_student_id is distinct from v_student_id then
+    raise exception 'primary application mapping mismatch: expected %, got %',
+      v_student_id, v_primary_application_student_id;
+  end if;
+
+  select a.candidate_id
+    into v_second_application_candidate_id
+  from public.applications a
+  where a.id = 'dddddddd-0000-4000-8000-00000000000d';
+  if v_second_application_candidate_id is distinct from candidate_id then
+    raise exception 'second application candidate mismatch: expected %, got %',
+      candidate_id, v_second_application_candidate_id;
+  end if;
+
+  -- A different accepted application for the same candidate must be refused.
+  -- It must not create another student or steal the first application's link.
+  begin
+    perform public.convert_application_to_student(
+      'dddddddd-0000-4000-8000-00000000000d', class_id, second_curriculum_id, gen_random_uuid()
+    );
+    raise exception 'second application conversion should have been refused';
+  exception when others then
+    get stacked diagnostics v_error = message_text;
+    if v_error not like 'candidate already converted in this school%' then
+      raise;
+    end if;
+  end;
+
+  if (select count(*) from public.students) <> 1 then
+    raise exception 'second application created another student: %', (select count(*) from public.students);
+  end if;
+
+  select status, converted_student_id
+    into v_status, v_second_student_id
+  from public.applications
+  where id = 'dddddddd-0000-4000-8000-00000000000d';
+  if v_status <> 'accepted' or v_second_student_id is not null then
+    raise exception 'refused application was mutated: status %, student %', v_status, v_second_student_id;
   end if;
 
   select status into v_status from public.applications where id = admissions_lifecycle_app_id;
@@ -369,10 +429,11 @@ begin
     raise exception 'cross-candidate application is readable';
   end if;
 
-  -- Candidate 1 must see their own two applications (school A + school B).
+  -- Candidate 1 must see all three of their own applications:
+  -- two in school A (including the second accepted application) and one in school B.
   select count(*) into v_count from public.applications where candidate_id = candidate_one;
-  if v_count <> 2 then
-    raise exception 'candidate 1 sees % of their applications instead of 2', v_count;
+  if v_count <> 3 then
+    raise exception 'candidate 1 sees % of their applications instead of 3', v_count;
   end if;
 
   -- A foreign update touches zero rows and cannot change the row.

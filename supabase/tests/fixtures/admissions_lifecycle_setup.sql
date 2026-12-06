@@ -131,7 +131,10 @@ insert into public.programs (id, school_id, department_id, lmd_level_id, name, c
   'Licence Informatique', 'LINF', 'Licence'),
  ('bbbbbbbb-0000-4000-8000-000000000004', '22222222-2222-4222-8222-222222222222',
   'eeeeeeee-0000-4000-8000-00000000000d', '22222222-2222-4222-8222-222222222220',
-  'Licence Informatique B', 'LINFB', 'Licence')
+  'Licence Informatique B', 'LINFB', 'Licence'),
+ ('dddddddd-0000-4000-8000-000000000004', '11111111-1111-4111-8111-111111111111',
+  'dddddddd-0000-4000-8000-00000000000d', '11111111-1111-4111-8111-111111111110',
+  'Licence Mathematiques', 'LMAT', 'Licence')
 on conflict (id) do nothing;
 
 insert into public.classes (id, school_id, name) values
@@ -145,6 +148,9 @@ insert into public.curriculum_versions
   'v1', '2026-09-01', 180, true),
  ('bbbbbbbb-0000-4000-8000-000000000005', '22222222-2222-4222-8222-222222222222',
   'bbbbbbbb-0000-4000-8000-000000000004', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  'v1', '2026-09-01', 180, true),
+ ('dddddddd-0000-4000-8000-000000000005', '11111111-1111-4111-8111-111111111111',
+  'dddddddd-0000-4000-8000-000000000004', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   'v1', '2026-09-01', 180, true)
 on conflict (id) do nothing;
 
@@ -179,6 +185,36 @@ values
  ('eeeeeeee-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000009',
   'birth_certificate', 'acte-naissance.pdf', 2048, 'application/pdf',
   'aaaaaaaa-0000-4000-8000-000000000001/acte-naissance.pdf', 'verified', true)
+on conflict (id) do nothing;
+
+-- ---------------------------------------------------------------------------
+-- 5b. Deuxieme candidature du meme candidat dans l'ecole A, deja decise.
+-- Sert a verifier qu'une deuxieme conversion du meme candidat ne cree pas
+-- un second dossier etudiant (un candidat = un dossier par etablissement).
+-- ---------------------------------------------------------------------------
+insert into public.admission_programs
+ (id, school_id, program_id, academic_year_id, is_published, required_documents) values
+ ('cccccccc-0000-4000-8000-000000000004', '11111111-1111-4111-8111-111111111111',
+  'dddddddd-0000-4000-8000-000000000004', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', true,
+  '["birth_certificate"]'::jsonb)
+on conflict (id) do nothing;
+
+insert into public.applications
+ (id, candidate_id, admission_program_id, school_id, reference, status, form_data,
+  decided_by, decided_at, decision_reason) values
+ ('dddddddd-0000-4000-8000-00000000000d', 'aaaaaaaa-0000-4000-8000-000000000001',
+  'cccccccc-0000-4000-8000-000000000004', '11111111-1111-4111-8111-111111111111',
+  'SYNTH-DOUBLE-0004', 'accepted', '{"nom":"Diallo"}'::jsonb,
+  'aaaaaaaa-0000-4000-8000-000000000003', now()::timestamptz, 'Admission prononcee.')
+on conflict (id) do nothing;
+
+insert into public.application_documents
+ (id, application_id, document_type, file_name, file_size, mime_type, storage_path,
+  verification_status, verified) values
+ ('eeeeeeee-0000-4000-8000-000000000004', 'dddddddd-0000-4000-8000-00000000000d',
+  'birth_certificate', 'acte-naissance-double.pdf', 2048, 'application/pdf',
+  'aaaaaaaa-0000-4000-8000-000000000001/dddddddd-0000-4000-8000-00000000000d/acte.pdf',
+  'verified', true)
 on conflict (id) do nothing;
 
 -- ---------------------------------------------------------------------------
