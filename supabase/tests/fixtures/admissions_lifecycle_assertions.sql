@@ -275,36 +275,30 @@ begin
       candidate_id, v_second_application_candidate_id;
   end if;
 
-  -- The first conversion's student.candidate_id was verified above; the
-  -- second application must resolve that same candidate and tenant.
-
-  -- Unicite par candidat: une deuxieme candidature du meme candidat dans le
-  -- meme etablissement retourne le meme dossier etudiant, sans doublon.
-  v_result := public.convert_application_to_student(
-    'dddddddd-0000-4000-8000-00000000000d', class_id, second_curriculum_id, gen_random_uuid()
-  );
-  v_second_student_id := (v_result ->> 'student_id')::uuid;
-  if v_second_student_id is distinct from v_student_id then
-    raise exception 'second application created another student: expected %, got %, result %',
-      v_student_id, v_second_student_id, v_result;
-  end if;
-  if v_result ->> 'matricule' is distinct from v_matricule then
-    raise exception 'second application changed permanent matricule: expected %, got %, result %',
-      v_matricule, v_result ->> 'matricule', v_result;
-  end if;
-  if (v_result ->> 'idempotent')::boolean is not true then
-    raise exception 'second application must reuse the existing candidate student: %', v_result;
-  end if;
+  -- A different accepted application for the same candidate must be refused.
+  -- It must not create another student or steal the first application's link.
+  begin
+    perform public.convert_application_to_student(
+      'dddddddd-0000-4000-8000-00000000000d', class_id, second_curriculum_id, gen_random_uuid()
+    );
+    raise exception 'second application conversion should have been refused';
+  exception when others then
+    get stacked diagnostics v_error = message_text;
+    if v_error not like 'candidate already converted in this school%' then
+      raise;
+    end if;
+  end;
 
   if (select count(*) from public.students) <> 1 then
-    raise exception 'cross-candidate conversion created % students', (select count(*) from public.students);
+    raise exception 'second application created another student: %', (select count(*) from public.students);
   end if;
 
-  select converted_student_id into v_second_student_id
+  select status, converted_student_id
+    into v_status, v_second_student_id
   from public.applications
   where id = 'dddddddd-0000-4000-8000-00000000000d';
-  if v_second_student_id is distinct from v_student_id then
-    raise exception 'second application not linked to the existing student';
+  if v_status <> 'accepted' or v_second_student_id is not null then
+    raise exception 'refused application was mutated: status %, student %', v_status, v_second_student_id;
   end if;
 
   select status into v_status from public.applications where id = admissions_lifecycle_app_id;
