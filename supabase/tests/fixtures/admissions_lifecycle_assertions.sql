@@ -233,10 +233,10 @@ begin
     raise exception 'conversion did not return a student and a matricule';
   end if;
 
-  select candidate_id into v_student_candidate_id
-  from public.students
-  where id = v_student_id
-    and school_id = '11111111-1111-4111-8111-111111111111';
+  select s.candidate_id into v_student_candidate_id
+  from public.students s
+  where s.id = v_student_id
+    and s.school_id = '11111111-1111-4111-8111-111111111111';
 
   if v_student_candidate_id is distinct from candidate_id then
     raise exception 'converted student candidate link is incorrect: expected %, got %',
