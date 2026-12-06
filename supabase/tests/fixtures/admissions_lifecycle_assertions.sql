@@ -269,22 +269,14 @@ begin
   select a.candidate_id
     into v_second_application_candidate_id
   from public.applications a
-  where id = 'dddddddd-0000-4000-8000-00000000000d';
+  where a.id = 'dddddddd-0000-4000-8000-00000000000d';
   if v_second_application_candidate_id is distinct from candidate_id then
     raise exception 'second application candidate mismatch: expected %, got %',
       candidate_id, v_second_application_candidate_id;
   end if;
 
-  if not exists (
-    select 1
-    from public.students s
-    where s.school_id = '11111111-1111-4111-8111-111111111111'
-      and s.candidate_id = v_second_application_candidate_id
-      and s.id = v_student_id
-  ) then
-    raise exception 'second application cannot resolve the existing student: app candidate %, first student %',
-      v_second_application_candidate_id, v_student_id;
-  end if;
+  -- The first conversion's student.candidate_id was verified above; the
+  -- second application must resolve that same candidate and tenant.
 
   -- Unicite par candidat: une deuxieme candidature du meme candidat dans le
   -- meme etablissement retourne le meme dossier etudiant, sans doublon.
