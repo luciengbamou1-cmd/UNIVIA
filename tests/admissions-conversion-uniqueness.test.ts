@@ -27,6 +27,8 @@ test("le RPC de conversion est idempotent entre candidatures d'un meme candidat"
   assert.match(migration, /'idempotent', true/);
   // Verification d'un dossier etudiant deja cree pour ce candidat.
   assert.match(migration, /s\.candidate_id = v_application\.candidate_id/);
+  assert.match(migration, /a\.converted_student_id/);
+  assert.match(migration, /a\.status = 'converted'/);
   // Gestion propre d'une insertion concurrente sur l'unicite candidat.
   assert.match(migration, /exception when unique_violation then/);
   assert.match(migration, /retourne le dossier existant/);
